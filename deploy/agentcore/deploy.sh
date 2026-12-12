@@ -31,6 +31,12 @@ case "$MODE" in test|prod) ;; *) echo "MODE must be test or prod" >&2; exit 1;; 
 DEFAULT_BASE="plain_language_desk"
 [ "$MODE" = "test" ] && DEFAULT_BASE="plain_language_desk_test"
 NAME_BASE="${NAME_BASE:-$DEFAULT_BASE}"
+
+# Two derived values reach the policy helper through os.environ, so they must be
+# exported, not merely set: a shell variable is invisible to a Python child, and
+# CREATE_ROLE=1 died on KeyError 'ECR_REPO' until this was exported.
+ECR_REPO="${IMAGE_URI##*/}"; ECR_REPO="${ECR_REPO%%:*}"
+export NAME_BASE ECR_REPO
 AWS="aws"
 $AWS --version | grep -q "aws-cli/2" || { echo "AWS CLI v2 required"; exit 1; }
 
@@ -43,7 +49,6 @@ if [ -n "${INFERENCE_BASE_URL:-}" ]; then
 fi
 
 if [ "${CREATE_ECR:-0}" = "1" ]; then
-  ECR_REPO="${IMAGE_URI##*/}"; ECR_REPO="${ECR_REPO%%:*}"
   $AWS ecr describe-repositories --repository-names "$ECR_REPO" --region "$REGION" >/dev/null 2>&1 \
     || $AWS ecr create-repository --repository-name "$ECR_REPO" --region "$REGION" >/dev/null \
     && echo "ECR repository ready: $ECR_REPO"
@@ -55,7 +60,6 @@ if [ "${CREATE_ROLE:-0}" = "1" ]; then
     --assume-role-policy-document file://"$(dirname "$0")"/iam-trust.json 2>/dev/null || true
   # Least privilege: ECR repo ARN + this name base's log-group prefix, not
   # account-wide "*" (GetAuthorizationToken is account-scoped by AWS design).
-  ECR_REPO="${IMAGE_URI##*/}"; ECR_REPO="${ECR_REPO%%:*}"
   POLICY=$(python3 -c '
 import json, os
 acct, region, repo, base = (os.environ[k] for k in ("ACCOUNT_ID","REGION","ECR_REPO","NAME_BASE"))
@@ -74,18 +78,34 @@ fi
 : "${RUNTIME_ROLE_ARN:?set RUNTIME_ROLE_ARN or CREATE_ROLE=1}"
 
 create_runtime() { # $1 suffix, $2 path
-  local ID="${NAME_BASE}_${1}"
-  $AWS bedrock-agentcore-control create-agent-runtime \
-    --agent-runtime-name "$ID" \
-    --agent-runtime-artifact "{\"containerConfiguration\":{\"containerUri\":\"$IMAGE_URI\"}}" \
-    --role-arn "$RUNTIME_ROLE_ARN" \
-    --network-configuration '{"networkMode":"PUBLIC"}' \
-    --protocol-configuration "{\"serverProtocol\":\"HTTP\",\"port\":8080,\"path\":\"$2\"}" \
-    --description "plain-language-desk ($MODE)" \
-    --tags "project=plain-language-desk,env=$MODE" \
-    ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} \
-    --region "$REGION" --output json --no-cli-pager \
-    | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d["agentRuntimeId"])'
+  local ID="${NAME_BASE}_${1}" attempt out
+  # A role created moments ago is not assumable by the service yet, and the API
+  # says so as "Role validation failed ... verify that the role exists and its
+  # trust policy allows assumption by this service". That one error is
+  # propagation; every other error is real and returns immediately.
+  for attempt in 1 2 3 4 5; do
+    if out=$($AWS bedrock-agentcore-control create-agent-runtime \
+      --agent-runtime-name "$ID" \
+      --agent-runtime-artifact "{\"containerConfiguration\":{\"containerUri\":\"$IMAGE_URI\"}}" \
+      --role-arn "$RUNTIME_ROLE_ARN" \
+      --network-configuration '{"networkMode":"PUBLIC"}' \
+      --protocol-configuration "{\"serverProtocol\":\"HTTP\",\"port\":8080,\"path\":\"$2\"}" \
+      --description "plain-language-desk ($MODE)" \
+      --tags "project=plain-language-desk,env=$MODE" \
+      ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} \
+      --region "$REGION" --output json --no-cli-pager 2>&1); then
+      printf '%s\n' "$out" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d["agentRuntimeId"])'
+      return 0
+    fi
+    case "$out" in
+      *"Role validation failed"*)
+        echo "role not assumable yet (attempt $attempt of 5); retrying in 10s" >&2
+        sleep 10 ;;
+      *) echo "$out" >&2; return 1 ;;
+    esac
+  done
+  echo "create-agent-runtime kept failing role validation after 5 attempts" >&2
+  return 1
 }
 
 wait_ready() { # $1 runtime id
