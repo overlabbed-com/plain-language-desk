@@ -92,6 +92,10 @@ promised — CI fails the build if any proof fails:
 - It runs as a fixed non-root user with all capabilities dropped and a
   read-only root filesystem; the health check and a full score call pass
   under exactly that posture.
+- Every proof runs on **both architectures the image ships to**, amd64 and
+  arm64, each built natively on its own runner. AgentCore Runtime is arm64-only,
+  so proving the amd64 build alone proved an artifact nobody deploys. The four
+  checks live in `scripts/prove-image.sh` and run against any built tag.
 - Both base images are pinned by digest; dependencies install from the
   package metadata, with no build tools in the final image.
 - Every build ships a software bill of materials, and the scanner fails on

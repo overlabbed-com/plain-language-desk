@@ -19,6 +19,11 @@ jobs:
       - run: pip install -e '.[dev]'
       - run: python -m pytest tests -q
 
+  # The image is the deliverable, so the proofs run against the built image.
+  # They run on both architectures the service ships to: AgentCore Runtime is
+  # arm64-only, so proving the amd64 build alone proved an artifact nobody
+  # deploys. Each leg builds natively on its own runner — no emulation, and no
+  # cross-architecture claim the proof cannot back.
   image:
     needs: test
     runs-on: ubuntu-latest
@@ -32,42 +37,8 @@ jobs:
           load: true
           tags: plain-language-desk:${{ github.sha }}
 
-      - name: Proof — no shell in the runtime image
-        run: |
-          if docker run --rm --entrypoint /bin/sh plain-language-desk:${{ github.sha }} -c 'echo pwned' 2>/dev/null; then
-            echo '::error::the runtime image contains a shell'
-            exit 1
-          fi
-          echo "shell exec refused, as required"
-
-      - name: Proof — non-root, caps dropped, read-only rootfs, score round-trip
-        run: |
-          CID=$(docker run -d --rm --read-only --tmpfs /tmp --cap-drop ALL \
-            --security-opt no-new-privileges -p 8080:8080 \
-            plain-language-desk:${{ github.sha }})
-          for i in $(seq 1 30); do
-            if curl -fsS http://localhost:8080/ping >/dev/null 2>&1; then break; fi
-            sleep 1
-          done
-          curl -fsS http://localhost:8080/ping
-          curl -fsS http://localhost:8080/healthz
-          curl -fsS -X POST http://localhost:8080/score \
-            -H 'Content-Type: application/json' \
-            -d '{"text":"Short active sentence. You can read it in one pass."}' | grep -q '"band"'
-          docker rm -f "$CID" >/dev/null
-
-      - name: Proof — PORT env override honored in the container
-        run: |
-          CID=$(docker run -d --rm --read-only --tmpfs /tmp --cap-drop ALL \
-            --security-opt no-new-privileges -e PORT=8099 -p 8099:8099 \
-            plain-language-desk:${{ github.sha }})
-          for i in $(seq 1 30); do
-            if curl -fsS http://localhost:8099/ping >/dev/null 2>&1; then break; fi
-            sleep 1
-          done
-          curl -fsS http://localhost:8099/ping
-          curl -fsS http://localhost:8099/healthz
-          docker rm -f "$CID" >/dev/null
+      - name: Prove — no shell, hardened round-trip, PORT override
+        run: bash scripts/prove-image.sh plain-language-desk:${{ github.sha }}
 
       - name: Scan — fail on CRITICAL or HIGH
         uses: aquasecurity/trivy-action@8f28faec26515256b6d22074d1d2a8986f4cbd87
@@ -89,11 +60,51 @@ jobs:
           name: sbom
           path: sbom.cdx.json
 
+  image-arm64:
+    needs: test
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: .
+          push: false
+          load: true
+          tags: plain-language-desk-arm64:${{ github.sha }}
+
+      - name: Prove — no shell, hardened round-trip, PORT override
+        run: bash scripts/prove-image.sh plain-language-desk-arm64:${{ github.sha }}
+
+      # Scanned per architecture: one multi-arch tag can resolve to different
+      # package sets per platform, and this is the one that deploys.
+      - name: Scan — fail on CRITICAL or HIGH
+        uses: aquasecurity/trivy-action@8f28faec26515256b6d22074d1d2a8986f4cbd87
+        with:
+          image-ref: plain-language-desk-arm64:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: SBOM
+        uses: aquasecurity/trivy-action@8f28faec26515256b6d22074d1d2a8986f4cbd87
+        with:
+          image-ref: plain-language-desk-arm64:${{ github.sha }}
+          format: 'cyclonedx'
+          output: 'sbom-arm64.cdx.json'
+          exit-code: '0'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sbom-arm64
+          path: sbom-arm64.cdx.json
+
   publish:
     # Consumer-ready image: main publishes to GHCR so deploy/k8s and AgentCore
     # (`agentcore deploy`) consume the same artifact the CI proofs ran against.
+    # Both proof legs must pass first, or a pushed digest proves nothing about
+    # the architecture it was pushed for.
     if: github.ref == 'refs/heads/main'
-    needs: image
+    needs: [image, image-arm64]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -111,7 +122,8 @@ jobs:
           context: .
           push: true
           # AgentCore Runtime microVMs (and Apple Silicon hosts) run arm64;
-          # an amd64-only image cannot deploy there.
+          # an amd64-only image cannot deploy there. Both legs above proved
+          # these same two platforms on native hardware.
           platforms: linux/amd64,linux/arm64
           tags: |
             ghcr.io/${{ github.repository }}:${{ github.sha }}
