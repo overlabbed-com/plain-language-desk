@@ -28,7 +28,7 @@ class Ruleset:
         self.version = cfg["version"]
         # BAR env overrides the bundle's bar; the bundle value is the default.
         self.bar = int(os.environ.get("BAR", cfg["bar"]))
-        self.scorer = cfg.get("scorer", "WPS/1.1")
+        self.scorer = cfg.get("scorer", "WPS/1.4")
         # A bundle may carry its own deterministic scorer with the same CLI
         # contract as the vendored FAA one; without one the FAA scorer applies.
         scorer = path / "scorer.py"
