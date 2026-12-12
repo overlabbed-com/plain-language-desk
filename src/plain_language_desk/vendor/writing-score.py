@@ -3,8 +3,8 @@
 
 Layer 1 (this script): rules WS-01..WS-09 from the writing standard,
 applied with fixed thresholds and word lists. Same input, same score.
-Layer 2 (overlay): the session passes --emit-jpacket output to the clef-decide
-decision engine (one typed score site per WS-J rule) and folds the results back
+Layer 2 (overlay): the session passes --emit-jpacket output to a typed decision
+engine (one typed score site per WS-J rule) and folds the results back
 with --apply-j. Layer 1 alone is the gate-able score; the J-score advises.
 
 Version tag WPS/1.0 travels in output and ledger. Fail closed: an unreadable
@@ -17,7 +17,7 @@ import os
 import re
 import sys
 
-VERSION = "WPS/1.1"
+VERSION = "WPS/1.4"
 BAR = 80
 GREEN = 90
 CONCERN = 65
@@ -86,6 +86,35 @@ HIDDEN_VERB_RE = re.compile(
 QUALIFIER_RE = re.compile(
     r"\b(very|really|totally|completely|definitely|extremely|absolutely|utterly)\b", re.I)
 
+# Verbatim quoted speech belongs to whoever said it, not to us. WPS/1.3 therefore
+# drops double-quoted spans before the qualifier and acronym rules run: an all-caps
+# emphasis word ("GLOBALLY") or a filler word ("completely") inside an operator quote
+# is their voice, and rewriting it to satisfy a lint would put words in their mouth.
+QUOTED_RE = re.compile(r'"[^"]*"|“[^”]*”')
+
+
+def mask_quotes(text):
+    """Blank quoted spans, preserving length so sentence offsets stay valid.
+
+    Verbatim quoted speech belongs to whoever said it, not to us. WPS/1.3 therefore
+    blanks quoted runs before the qualifier and acronym rules read a sentence: an
+    all-caps emphasis word ("GLOBALLY") or a filler word ("completely") inside an
+    operator quote is their voice, and rewriting it to suit a lint would put words in
+    their mouth. Length is preserved so the same character offsets still address the
+    original text.
+
+    A quote can arrive unbalanced because the caller splits sentences first: a lone
+    mark at the end of the text closes a quote opened earlier, and a lone mark
+    anywhere else opens one that closes later. Both cases blank the quoted side.
+    """
+    out = QUOTED_RE.sub(lambda m: " " * len(m.group(0)), text)
+    if '"' not in out:
+        return out
+    mark = out.rindex('"')
+    if not out[mark + 1:].strip():
+        return " " * len(out)
+    return out[:mark] + " " * (len(out) - mark)
+
 PASSIVE_RE = re.compile(
     r"\b(am|is|are|was|were|be|been|being)\b(?:\s+not)?(?:\s+\w+ly)?\s+"
     r"(\w+ed|" + "|".join(sorted(IRREGULAR_PARTICIPLES)) + r")\b", re.I)
@@ -95,12 +124,36 @@ THERE_RE = re.compile(r"^\s*there\s+(is|are|was|were)\b", re.I)
 ACRO_RE = re.compile(r"\b[A-Z][A-Z0-9]{1,7}s?\b")
 ROMAN = {"II", "III", "IV", "VI", "VII", "VIII", "IX", "XI", "XII"}
 ACRO_WHITELIST = {
-    "WS", "WPS", "FAA", "DDR", "MCP", "LLM", "KB", "CI", "PR", "GHA",
+    "WS", "WPS", "DSH", "FAA", "DDR", "MCP", "LLM", "KB", "CI", "PR", "GHA",
     "AI", "YAML", "JSON", "HTTP", "HTTPS", "URL", "URI", "API", "SSH", "TLS",
     "DNS", "TCP", "UDP", "IP", "MAC", "VLAN", "VPN", "OIDC", "SSO", "RBAC",
     "CVE", "SQL", "UTC", "RFC", "WAF", "CDN", "GPU", "CPU", "RAM", "SSD",
     "PVC", "PV", "CRD", "PID", "CLI", "PDF", "SLO", "SLA", "TTS", "UI",
     "UX", "QA", "README", "TODO", "J",
+    # shared technical vocabulary (2026-11-03 iteration)
+    "TTL", "LAN", "JS", "GUI", "GC", "CDP", "CSS", "DB", "OS", "HTML",
+    "IPC", "MBP", "PST", "ESM", "OMP", "OWUI", "CNPG", "ASR",
+    "CIDR", "SNAT", "VIP", "PPID", "JSONL", "REPL", "RPC",
+    # named constants of specific protocols/formats: one thing, never a term
+    # to expand (same class as RFC1918, but no shared prefix to match on)
+    "NXDOMAIN", "NODATA", "NOPASSWD", "RIFF",
+    # standards designations: the full name is the designation (same class as RFC)
+    "ISO", "DIN", "POSIX", "ASD", "STE100",
+    # product designators: the full name is the product, nothing to expand
+    # (2026-11-28: NVIDIA's GPU line name, flagged as an ACRO in goal prose)
+    "RTX", "PRO",
+}
+# English words that appear in caps in prose (status labels, emphasis) and are
+# therefore shouts, not acronyms (2026-11-03 iteration). Extend by deliberate
+# edit, noted in the writing standard.
+COMMON_WORDS = {
+    "must", "not", "true", "false", "open", "fixed", "existing", "chosen",
+    "transient", "workflow", "plugin", "shipped", "blocked",
+    "ok", "pass", "fail", "old", "new", "pre", "listen",
+    # WPS/1.4: the RFC 2119 / OpenSpec requirement vocabulary. A delta spec is a
+    # strict-format artifact, so SHALL/WHEN/THEN appear shouted by requirement; they are
+    # keywords, not acronyms, and WS-08 flagged them as un-expanded abbreviations.
+    "shall", "should", "may", "when", "then",
 }
 GENERIC_HEADINGS = {
     "general", "overview", "introduction", "misc", "other", "summary",
@@ -215,7 +268,9 @@ def split_sentences(block_text, block_start):
     tail = "".join(buf).strip()
     if tail:
         sents.append((i - len(tail), tail))
-    return [(block_start + block_text[:off].count("\n"), s) for off, s in sents]
+    masked_block = mask_quotes(block_text)
+    return [(block_start + block_text[:off].count("\n"), s,
+             masked_block[off:off + len(s) + 2]) for off, s in sents]
 
 
 def words(text):
@@ -258,11 +313,11 @@ def score_file(path):
                 "doc_words": doc_words, "findings": []}
 
     # WS-01 sentences
-    lens = [len(words(s)) for _, s in sentences]
+    lens = [len(words(s)) for _, s, _m in sentences]
     avg = sum(lens) / len(lens)
     if avg > 20:
         add("WS-01a", 5, sentences[0][0], f"average sentence length {avg:.1f} words (limit 20)")
-    for (line, s), n in zip(sentences, lens):
+    for (line, s, _m), n in zip(sentences, lens):
         if n > 35:
             add("WS-01b", 2, line, f"sentence of {n} words: {s}")
         if s.count(";") >= 3:
@@ -275,7 +330,7 @@ def score_file(path):
 
     # WS-03 passive voice
     passive = 0
-    for line, s in sentences:
+    for line, s, _m in sentences:
         if THERE_RE.match(s):
             add("WS-03b", 1, line, f"'There is/are' opener: {s}")
         m = PASSIVE_RE.search(s)
@@ -288,36 +343,43 @@ def score_file(path):
     elif ratio > 0.10:
         add("WS-03", 10, sentences[0][0], f"passive ratio {ratio:.0%} over 10%")
 
-    # WS-04 shall
-    for line, s in sentences:
-        if re.search(r"\bshall\b", s, re.I):
+    # WS-04 shall (WPS/1.4: the uppercase SHALL is the OpenSpec / RFC 2119 requirement
+    # keyword, a strict-format artifact the standard exempts; sentence-case "shall" in
+    # ordinary prose still counts as legalese)
+    for line, s, _m in sentences:
+        if any(m.group(0) != "SHALL" for m in re.finditer(r"\bshall\b", s, re.I)):
             add("WS-04", 5, line, f"'shall': {s}")
 
     # WS-05 wordy phrases
-    for line, s in sentences:
+    for line, s, _m in sentences:
         for name, pat in WORDY_PATTERNS:
             for m in pat.finditer(s):
                 add("WS-05", 2, line, f"'{m.group(0)}' -> use the plain form: {s}")
 
     # WS-06 hidden verbs
-    for line, s in sentences:
+    for line, s, _m in sentences:
         for m in HIDDEN_VERB_RE.finditer(s):
             add("WS-06", 2, line, f"hidden verb '{m.group(0)}': {s}")
 
-    # WS-07 qualifiers
-    for line, s in sentences:
-        for m in QUALIFIER_RE.finditer(s):
+    # WS-07 qualifiers (quoted speech masked out)
+    for line, s, masked in sentences:
+        for m in QUALIFIER_RE.finditer(masked):
             add("WS-07", 1, line, f"filler qualifier '{m.group(0)}': {s}")
 
-    # WS-08 acronyms
-    prose_all = " ".join(t for _, t in prose_lines)
+    # WS-08 acronyms (quoted speech masked out)
+    prose_all = " ".join(m for _, _, m in sentences)
     lower_words = set(re.findall(r"[a-z]+", prose_all))
     counts = {}
     first_pos = {}
+    compound = {}
     for m in ACRO_RE.finditer(prose_all):
         acro = m.group(0)
         counts[acro] = counts.get(acro, 0) + 1
         first_pos.setdefault(acro, m.start())
+        prev = prose_all[m.start() - 1] if m.start() > 0 else ""
+        nxt = prose_all[m.end()] if m.end() < len(prose_all) else ""
+        if prev == "-" or nxt == "-":
+            compound[acro] = compound.get(acro, 0) + 1
     for acro, count in sorted(counts.items()):
         if acro in ACRO_WHITELIST or acro in ROMAN:
             continue
@@ -327,9 +389,13 @@ def score_file(path):
             continue  # designator label (B1, F2), not an abbreviation
         base = re.match(r"[A-Z]+", acro).group(0)
         if base in ACRO_WHITELIST:
-            continue  # a specific instance of a whitelisted concept (VLAN, RFC terms)
-        if acro.lower() in lower_words:
-            continue  # shouted word (AND, ONLY), not an acronym
+            continue  # RFC1918 / VLAN1: a specific instance of a whitelisted concept
+        if acro.lower() in lower_words or acro.lower() in COMMON_WORDS:
+            continue  # shouted word (AND, MUST, FALSE), not an acronym
+        if compound.get(acro) == counts[acro]:
+            continue  # every occurrence sits in a hyphenated designation (35B-A3B)
+        if re.fullmatch(r"SIG[A-Z]{2,}", acro) or re.fullmatch(r"E[A-Z]{4,}", acro):
+            continue  # POSIX signal/errno constant: a name, not an abbreviation
         defined = f"({acro})" in prose_all
         if defined:
             def_pos = prose_all.find(f"({acro})")

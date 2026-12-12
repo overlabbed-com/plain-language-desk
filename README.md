@@ -74,7 +74,7 @@ Three bundles ship inside the package:
 
 | Bundle | Standard | Scorer |
 |--------|----------|--------|
-| `faa-plain-language` (default) | FAA Order 1000.36A and the federal plain-language handbook | vendored WPS/1.1 |
+| `faa-plain-language` (default) | FAA Order 1000.36A and the federal plain-language handbook | vendored WPS/1.4 |
 | `iso-24495` | ISO 24495-1:2023 plain language — the four reader outcomes, encoded as mechanical proxies | ISO24495/1.0 |
 | `asd-ste100` | ASD-STE100 Issue 9 — structural rule categories only; the approved-word dictionary is license-restricted and is not reproduced | STE/1.0 |
 | `din-8581` | DIN 8581-1 (2024) Einfache Sprache — the German-language standard; score German prose | DIN8581/1.0 |
@@ -113,15 +113,23 @@ live in this repo: `RULESET.md` carries the rule table with its FAA citations
 checkable source of truth for what gets deducted and why, and the goldens
 replay its behavior.
 
-The scorer code is vendored from a private writing-standard tool (WPS/1.1,
-2026-10-31) — vendored under a neutral name, with its private paths and
+The scorer code is vendored from a private writing-standard tool (WPS/1.4,
+2026-12-11) — vendored under a neutral name, with its private paths and
 identity references genericized at import. It is pinned, not just claimed:
-`tests/test_parity.py` fails if the vendored file's sha256 (`cdeb12d79f…`)
+`tests/test_parity.py` fails if the vendored file's sha256 (`2e21e8ad…`)
 changes, and replays golden fixtures the original generated — the goldens
-prove the genericization touched nothing behavioral. The honest limit: the
-original is a single-machine artifact — nothing public lets you diff the
-original itself. The rules, citations, and goldens are in this repo; argue
-with those.
+prove the genericization touched nothing behavioral.
+
+1.4 exempts capitalised requirement keywords (SHALL, MUST), standards and
+protocol designations (ISO, DIN, POSIX, TTL, GUI), POSIX signal names, and
+verbatim quoted speech. On the three shipped goldens its scores are identical
+to the previous 1.1 copy, so a discriminator fixture pins a text where the two
+versions must disagree: the same paragraph scores 79 under 1.1 and 90 under
+1.4. A revert to the old copy fails that test, not just the hash pin.
+
+The honest limit: the original is a single-machine artifact — nothing public
+lets you diff the original itself. The rules, citations, and goldens are in
+this repo; argue with those.
 
 ## Development
 
