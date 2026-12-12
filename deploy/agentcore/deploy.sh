@@ -78,18 +78,34 @@ fi
 : "${RUNTIME_ROLE_ARN:?set RUNTIME_ROLE_ARN or CREATE_ROLE=1}"
 
 create_runtime() { # $1 suffix, $2 path
-  local ID="${NAME_BASE}_${1}"
-  $AWS bedrock-agentcore-control create-agent-runtime \
-    --agent-runtime-name "$ID" \
-    --agent-runtime-artifact "{\"containerConfiguration\":{\"containerUri\":\"$IMAGE_URI\"}}" \
-    --role-arn "$RUNTIME_ROLE_ARN" \
-    --network-configuration '{"networkMode":"PUBLIC"}' \
-    --protocol-configuration "{\"serverProtocol\":\"HTTP\",\"port\":8080,\"path\":\"$2\"}" \
-    --description "plain-language-desk ($MODE)" \
-    --tags "project=plain-language-desk,env=$MODE" \
-    ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} \
-    --region "$REGION" --output json --no-cli-pager \
-    | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d["agentRuntimeId"])'
+  local ID="${NAME_BASE}_${1}" attempt out
+  # A role created moments ago is not assumable by the service yet, and the API
+  # says so as "Role validation failed ... verify that the role exists and its
+  # trust policy allows assumption by this service". That one error is
+  # propagation; every other error is real and returns immediately.
+  for attempt in 1 2 3 4 5; do
+    if out=$($AWS bedrock-agentcore-control create-agent-runtime \
+      --agent-runtime-name "$ID" \
+      --agent-runtime-artifact "{\"containerConfiguration\":{\"containerUri\":\"$IMAGE_URI\"}}" \
+      --role-arn "$RUNTIME_ROLE_ARN" \
+      --network-configuration '{"networkMode":"PUBLIC"}' \
+      --protocol-configuration "{\"serverProtocol\":\"HTTP\",\"port\":8080,\"path\":\"$2\"}" \
+      --description "plain-language-desk ($MODE)" \
+      --tags "project=plain-language-desk,env=$MODE" \
+      ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} \
+      --region "$REGION" --output json --no-cli-pager 2>&1); then
+      printf '%s\n' "$out" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d["agentRuntimeId"])'
+      return 0
+    fi
+    case "$out" in
+      *"Role validation failed"*)
+        echo "role not assumable yet (attempt $attempt of 5); retrying in 10s" >&2
+        sleep 10 ;;
+      *) echo "$out" >&2; return 1 ;;
+    esac
+  done
+  echo "create-agent-runtime kept failing role validation after 5 attempts" >&2
+  return 1
 }
 
 wait_ready() { # $1 runtime id
