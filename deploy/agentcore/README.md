@@ -61,10 +61,22 @@ Every test prints PASS/FAIL with observed values; the JSON report is the artifac
 6. **Bedrock as the inference backend.** The service speaks one wire protocol
    (OpenAI chat-completions), and Bedrock serves one natively:
    `INFERENCE_BASE_URL=https://bedrock-runtime.<region>.amazonaws.com/openai/v1`.
-   Auth is a **Bedrock API key** — mint one with
-   `aws iam create-service-specific-credential --service-name bedrock.amazonaws.com`
-   (scoped to `AmazonBedrockLimitedAccess`), delete it when done. Max 2 such
-   credentials per user.
+   Auth is a **Bedrock API key** sent as a bearer token. The endpoint checks the
+   key's format before it checks permissions, so the wrong kind of secret fails
+   with `Invalid API Key format: Must start with pre-defined prefix`, not a 403.
+   Read that message as "wrong kind of key", never as "wrong permissions".
+
+   Works (verified 2026-12-12, eu-west-2): a **short-term** key from the token
+   generator — `pip install aws-bedrock-token-generator`, then
+   `provide_token(region="eu-west-2")` under the same IAM principal. It returns
+   a 460-character JWT, valid up to 12 hours, and the OpenAI endpoint accepts it.
+
+   Does NOT work: the `ServicePassword` from
+   `aws iam create-service-specific-credential`. A long-term key is that
+   response's `ServiceApiKeyValue` field, and AWS CLI 2.43 does not return it —
+   it comes back as `None`, leaving a 4-character bearer that fails format
+   validation. For a long-lived key, use the console's **Long-term API keys**
+   page and delete the key after the test.
 7. **Model choice on bedrock-runtime (eu-west-2, 2026-11-02):** models must
    support the Chat Completions API on that endpoint. `openai.gpt-oss-20b-1:0`
    and `openai.gpt-oss-120b-1:0` do; `amazon.nova-micro-v1:0` /
@@ -87,3 +99,15 @@ Every test prints PASS/FAIL with observed values; the JSON report is the artifac
    times; an early "v1 works, v2 is denied" read was confounded by which
    identifier each call carried). `teardown.sh` resolves name-prefix matches
    to full ids via `list-agent-runtimes` before deleting.
+
+11. **`update-agent-runtime` resets whatever you omit.** The call rejects a bare
+    `--environment-variables` and requires artifact and role; supply those plus
+    network configuration but forget `--protocol-configuration` and the runtime
+    silently loses its invocation path, so every request — `/score` included —
+    stops matching. It reads at first as "the new image broke". Always pass
+    artifact, role, network and protocol together, then re-run the smoke to prove
+    the path came back.
+
+    After `teardown.sh`, re-check the log groups: both reported deleted and then
+    still existed with zero stored bytes, because the draining runtime recreated
+    them. A second delete pass leaves the account clean.
