@@ -404,9 +404,12 @@ async def _improve_chunked(
     trace: list[dict[str, Any]] = []
     warnings: list[str] = []
     complete = True
+    accepted_any = False
     for index, chunk in enumerate(chunks, 1):
         remaining = deadline_at - time.monotonic()
         if remaining <= 0:
+            if not accepted_any:
+                raise DeadlineError("the overall improve deadline expired")
             warnings.append("deadline_exceeded")
             complete = False
             rewritten.append(chunk)
@@ -424,6 +427,8 @@ async def _improve_chunked(
             rewritten_chunk = await asyncio.wait_for(
                 client.complete(system_with_guard, user_prompt), timeout=remaining)
         except asyncio.TimeoutError:
+            if not accepted_any:
+                raise DeadlineError("the overall improve deadline expired") from None
             warnings.append("deadline_exceeded")
             complete = False
             rewritten.append(chunk)
@@ -482,6 +487,7 @@ async def _improve_chunked(
         leading = chunk[:len(chunk) - len(chunk.lstrip())]
         trailing = chunk[len(chunk.rstrip()):]
         rewritten.append(leading + candidate + trailing)
+        accepted_any = True
         before_rules = _active_rules(chunk_report)
         after_rules = _active_rules(candidate_report)
         trace.append({"round": index, "chunk": index, "outcome": "accepted", "reason": None,
@@ -631,6 +637,8 @@ async def improve_text(
         rounds += 1
         remaining = deadline_at - time.monotonic()
         if remaining <= 0:
+            if not accepted_any:
+                raise DeadlineError("the overall improve deadline expired")
             warnings.append("deadline_exceeded")
             complete = False
             break
