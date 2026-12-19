@@ -5,9 +5,10 @@ explainable findings and can produce a draft rewrite through an
 OpenAI-compatible model. The rewrite must pass a deterministic preservation
 check before the desk calls it verified.
 
-The service has a browser desk at `/`, a versioned HTTP API under `/v1`, and
-an MCP surface at `/mcp`. The container runs on Kubernetes and Amazon Bedrock
-AgentCore Runtime.
+The service has a versioned HTTP API under `/v1`, an MCP surface at `/mcp`,
+and an optional browser desk at `/` and `/desk`. The browser desk is off by
+default and turns on with `ENABLE_UI=1`. The container runs on Kubernetes and
+Amazon Bedrock AgentCore Runtime.
 
 ## What a score means
 
@@ -40,8 +41,10 @@ docker run --rm -p 8080:8080 \
   ghcr.io/overlabbed-com/plain-language-desk:latest
 ```
 
-Open `http://localhost:8080/` for the browser desk. Paste the token into its
-access-token field. The server refuses anonymous requests unless you set
+To use the browser desk, add `-e ENABLE_UI=1` and open
+`http://localhost:8080/`. Paste the token into its access-token field.
+Without `ENABLE_UI=1`, `/` and `/desk` return 404 and the API and MCP work
+unchanged. The server refuses anonymous requests unless you set
 `ALLOW_ANONYMOUS=1` or bind to a loopback address.
 
 Score prose with the HTTP API:
@@ -97,6 +100,7 @@ Unexpected errors return `internal_error` with no internal details.
 | `AUTH_TOKEN` | Bearer token for API and MCP access. | unset |
 | `AUTH_TOKENS` | Extra comma-separated tokens for rotation. | empty |
 | `ALLOW_ANONYMOUS` | Set `1` to allow an open service explicitly. | unset |
+| `ENABLE_UI` | Set `1` to serve the browser desk at `/` and `/desk`. Off means API and MCP only. | unset |
 | `INFERENCE_BASE_URL` | OpenAI-compatible base URL, ending at `/v1`. | unset |
 | `INFERENCE_MODEL` | Model name for rewrites. | unset |
 | `INFERENCE_API_KEY` | Bearer key for the model endpoint, if needed. | empty |

@@ -46,6 +46,10 @@ REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 STATIC_UI = Path(__file__).parent / "static" / "index.html"
 
 
+def ui_enabled() -> bool:
+    return os.environ.get("ENABLE_UI", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _request_id(request: Request) -> str:
     return getattr(request.state, "request_id", "req_unavailable")
 
@@ -249,6 +253,8 @@ def _ui_html() -> str:
 @app.get("/", response_class=HTMLResponse)
 @app.get("/desk", response_class=HTMLResponse)
 def desk_ui():
+    if not ui_enabled():
+        raise StarletteHTTPException(status_code=404, detail="The browser UI is disabled.")
     response = HTMLResponse(_ui_html())
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "

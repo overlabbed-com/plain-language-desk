@@ -13,3 +13,5 @@ data:
   BAR: "80"
   MAX_ROUNDS: "3"
   LOG_LEVEL: "INFO"
+  # Browser desk is opt-in. Set ENABLE_UI: "1" to serve / and /desk.
+  # ENABLE_UI: "1"

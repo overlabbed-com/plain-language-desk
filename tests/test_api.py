@@ -157,14 +157,20 @@ def test_readyz_reports_model_configuration(monkeypatch):
     assert ready.json()["checks"]["ruleset"]["integrity"]["verified"] is True
 
 
-def test_metrics_and_ui_are_available():
+def test_metrics_and_opt_in_ui_toggle(monkeypatch):
     client.get("/healthz")
     metrics = client.get("/metrics")
     assert metrics.status_code == 200
     assert "requests_total" in metrics.text
     assert "request_duration_seconds" in metrics.text
+    assert client.get("/").status_code == 404
+    assert client.get("/desk").status_code == 404
+    monkeypatch.setenv("ENABLE_UI", "0")
+    assert client.get("/").status_code == 404
+    monkeypatch.setenv("ENABLE_UI", "1")
     ui = client.get("/")
     assert ui.status_code == 200
+    assert client.get("/desk").status_code == 200
     assert "Plain-Language Desk" in ui.text
     assert "Content-Security-Policy" in ui.headers
     assert 'aria-live="polite"' in ui.text
@@ -172,3 +178,5 @@ def test_metrics_and_ui_are_available():
     assert "function reviewConfirmed()" in ui.text
     assert ui.text.count("if (!reviewConfirmed()) return;") >= 3
     assert "http://" not in ui.text.split("<script>")[0]
+    monkeypatch.setenv("ENABLE_UI", "true")
+    assert client.get("/").status_code == 200
