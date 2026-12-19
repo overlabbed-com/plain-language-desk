@@ -1,10 +1,4 @@
-"""End-to-end inference: a real OpenAI-compatible HTTP round-trip.
-
-No SDK, no mocking of the client internals — a localhost server speaks the
-chat-completions wire format, and the service's own httpx client completes a
-successful call through the full /improve flow, exactly as it would against
-an internal gateway, vLLM, or any OpenAI-compatible endpoint.
-"""
+"""End-to-end inference through a real localhost OpenAI-compatible server."""
 
 import json
 import threading
@@ -14,125 +8,109 @@ from fastapi.testclient import TestClient
 
 from plain_language_desk.main import app
 
-BAD = (
-    "It shall be noted that the aforementioned provisions are required to be verified "
-    "by the addressees prior to the commencement of the undertaking of the work."
-)
-GOOD = "Verify the provisions before starting the work. The addressees get the checklist today."
-
-client = TestClient(app)
+client = TestClient(app, raise_server_exceptions=False)
+NOISY_SENTENCE = "The operator " + "very " * 18 + "checks the valve before the team starts the pump."
+NOISY = " ".join([NOISY_SENTENCE] * 6)
+GOOD = " ".join(["The operator checks the valve before the team starts the pump."] * 6)
 
 
 class _FakeOpenAI(BaseHTTPRequestHandler):
-    """Speaks POST /v1/chat/completions with an OpenAI-shaped response body."""
-
+    replies: list[dict] = []
     received: list[dict] = []
 
-    def do_POST(self):  # noqa: N802 - stdlib handler naming
-        assert self.path.endswith("/chat/completions"), self.path
+    def do_POST(self):  # noqa: N802
+        self.assert_path()
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.received.append(body)
-        payload = json.dumps(
-            {
-                "id": "chatcmpl-fake",
-                "object": "chat.completion",
-                "choices": [
-                    {
-                        "index": 0,
-                        "finish_reason": "stop",
-                        "message": {"role": "assistant", "content": GOOD},
-                    }
-                ],
-            }
-        ).encode()
+        message = self.replies.pop(0) if self.replies else {"role": "assistant", "content": GOOD}
+        payload = json.dumps({
+            "choices": [{"index": 0, "finish_reason": "stop", "message": message}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+        }).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
 
-    def log_message(self, *args):  # silence the test log
+    def assert_path(self):
+        assert self.path.endswith("/chat/completions"), self.path
+
+    def log_message(self, *args):
         pass
 
 
-def test_improve_completes_a_real_inference_call_end_to_end(monkeypatch):
+def _serve(replies):
+    _FakeOpenAI.replies = list(replies)
+    _FakeOpenAI.received = []
     server = ThreadingHTTPServer(("127.0.0.1", 0), _FakeOpenAI)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
+    return server, f"http://127.0.0.1:{server.server_port}/v1"
+
+
+def test_improve_completes_a_real_inference_call_end_to_end(monkeypatch):
+    server, base = _serve([{"role": "assistant", "content": GOOD}])
     try:
-        base = f"http://127.0.0.1:{server.server_port}/v1"
         monkeypatch.setenv("INFERENCE_BASE_URL", base)
         monkeypatch.setenv("INFERENCE_MODEL", "fake-model")
-        monkeypatch.delenv("INFERENCE_API_KEY", raising=False)
-
-        resp = client.post("/improve", json={"text": BAD, "mode": "full"})
-        assert resp.status_code == 200
+        resp = client.post("/v1/improve", json={"text": NOISY, "mode": "full", "max_rounds": 1})
+        assert resp.status_code == 200, resp.text
         body = resp.json()
-        assert body["final_score"] >= body["bar"]
+        assert body["final_score"] == 100
+        assert body["passed"] is True
+        assert body["complete"] is True
         assert body["text"] == GOOD
         assert body["rounds"] == 1
-
-        # The wire request was plain OpenAI chat-completions JSON — nothing else.
+        assert body["preservation"]["status"] == "verified"
+        assert body["provenance"]["model"] == "fake-model"
+        assert "prompt_hash" in body["provenance"]
+        assert body["provenance"]["usage"]["total_tokens"] == 15
         sent = _FakeOpenAI.received[-1]
         assert sent["model"] == "fake-model"
         assert [m["role"] for m in sent["messages"]] == ["system", "user"]
-        assert "aforementioned" in sent["messages"][1]["content"]
+        assert "<<<DOCUMENT" in sent["messages"][1]["content"]
     finally:
         server.shutdown()
         server.server_close()
 
 
-class _ReasoningOpenAI(_FakeOpenAI):
-    """gpt-oss-on-Bedrock shape: the analysis channel rides inside content."""
-
-    def do_POST(self):  # noqa: N802 - stdlib handler naming
-        self.rfile.read(int(self.headers["Content-Length"]))
-        payload = json.dumps(
-            {
-                "id": "chatcmpl-reasoning",
-                "object": "chat.completion",
-                "choices": [
-                    {
-                        "index": 0,
-                        "finish_reason": "stop",
-                        "message": {
-                            "role": "assistant",
-                            "content": (
-                                "<reasoning>The text is passive and archaic. "
-                                "Rewrite it actively without 'shall' or "
-                                "'aforementioned'.</reasoning>"
-                                + GOOD
-                            ),
-                        },
-                    }
-                ],
-            }
-        ).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(payload)))
-        self.end_headers()
-        self.wfile.write(payload)
-
-
-def test_improve_strips_engine_reasoning_blocks(monkeypatch):
-    """A reasoning model must not have its thinking scored as prose."""
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _ReasoningOpenAI)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
+def test_improve_strips_leading_reasoning_blocks_and_native_fields(monkeypatch):
+    server, base = _serve([{
+        "role": "assistant",
+        "content": "<reasoning>The text is passive and archaic.</reasoning>" + GOOD,
+        "reasoning_content": "native chain of thought must not leak",
+    }])
     try:
-        base = f"http://127.0.0.1:{server.server_port}/v1"
         monkeypatch.setenv("INFERENCE_BASE_URL", base)
         monkeypatch.setenv("INFERENCE_MODEL", "reasoning-model")
-        monkeypatch.delenv("INFERENCE_API_KEY", raising=False)
-
-        resp = client.post("/improve", json={"text": BAD, "mode": "full"})
+        resp = client.post("/v1/improve", json={"text": NOISY, "mode": "full", "max_rounds": 1})
         assert resp.status_code == 200
         body = resp.json()
         assert body["text"] == GOOD
-        assert "<reasoning>" not in body["text"]
-        assert "reasoning" not in body["text"]
-        assert body["final_score"] >= body["bar"]
+        assert "reasoning" not in body["text"].lower()
+        assert "native chain" not in json.dumps(body)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_fact_dropping_model_output_is_rejected_end_to_end(monkeypatch):
+    factual = (
+        "It is very very very very very very very very very very very very very very very very very very very very "
+        "useful to the operator who checks the valve before the team starts the pump. "
+        "The operator must check the value 42 before the meeting starts. You may review the report in the shared folder."
+    )
+    server, base = _serve([{"role": "assistant", "content": "Use it."}])
+    try:
+        monkeypatch.setenv("INFERENCE_BASE_URL", base)
+        monkeypatch.setenv("INFERENCE_MODEL", "fake-model")
+        resp = client.post("/v1/improve", json={"text": factual, "mode": "minimal", "max_rounds": 1})
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["text"] == factual
+        assert body["passed"] is False
+        assert body["round_trace"][0]["reason"] == "preservation_rejected"
     finally:
         server.shutdown()
         server.server_close()

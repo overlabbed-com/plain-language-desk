@@ -26,6 +26,19 @@ if docker run --rm --entrypoint /bin/sh "$IMAGE" -c 'echo pwned' 2>/dev/null; th
 fi
 echo "PASS  no shell: exec refused"
 
+# Proof 1b — the runtime process is actually non-root. A root image fails.
+image_user="$(docker inspect --format '{{.Config.User}}' "$IMAGE")"
+if [ -z "$image_user" ] || [ "$image_user" = "0" ] || [ "$image_user" = "root" ] || [ "${image_user%%:*}" = "0" ]; then
+  echo "::error::the runtime image does not declare a non-root user (Config.User='$image_user')"
+  exit 1
+fi
+uid="$(docker run --rm --entrypoint /usr/bin/python3 "$IMAGE" -c 'import os; print(os.getuid())' 2>/dev/null || true)"
+if [ -z "$uid" ] || [ "$uid" = "0" ]; then
+  echo "::error::the runtime process runs as root or uid could not be read (uid='$uid')"
+  exit 1
+fi
+echo "PASS  non-root runtime: uid=$uid (image user $image_user)"
+
 wait_for() {  # port, path
   for _ in $(seq 1 "$WAIT_SECONDS"); do
     if curl -fsS "http://localhost:$1$2" >/dev/null 2>&1; then return 0; fi

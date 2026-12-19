@@ -4,5 +4,20 @@
   "bar": 80,
   "scorer": "WPS/1.4",
   "source": "FAA Order 1000.36A and the FAA plain-language handbook, codified 2026-10-31 as the plain-language writing standard",
-  "modes": ["minimal", "full"]
+  "modes": [
+    "minimal",
+    "full"
+  ],
+  "exempt_below_words": 50,
+  "language": "en",
+  "conformance_scope": {
+    "standard": "FAA Order 1000.36A and Writing User-Friendly Documents",
+    "edition": "2023-12-21 / 2000-02",
+    "mechanical_rules": 11,
+    "excluded": [
+      "The nine advisory judgment rules are not scored."
+    ],
+    "limits": "Mechanical layer only. Judgment rules are excluded. A score is not FAA certification."
+  },
+  "acronym_whitelist": []
 }

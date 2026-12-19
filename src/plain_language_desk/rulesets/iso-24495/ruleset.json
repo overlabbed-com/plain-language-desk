@@ -4,5 +4,21 @@
   "bar": 80,
   "scorer": "ISO24495/1.0",
   "source": "ISO 24495-1:2023 Plain language — Part 1: Governing principles and guidelines (ISO/TC 37, June 2023); encoded as mechanical proxies for the four reader outcomes, not as the standard's text",
-  "modes": ["minimal", "full"]
+  "modes": [
+    "minimal",
+    "full"
+  ],
+  "exempt_below_words": 50,
+  "language": "en",
+  "conformance_scope": {
+    "standard": "ISO 24495-1:2023",
+    "edition": "2023",
+    "mechanical_rules": 7,
+    "excluded": [
+      "Relevance and usability remain judgment calls.",
+      "Certified conformance"
+    ],
+    "limits": "Mechanical proxies only. Numeric thresholds are not ISO clauses. A score is not ISO certification."
+  },
+  "acronym_whitelist": []
 }

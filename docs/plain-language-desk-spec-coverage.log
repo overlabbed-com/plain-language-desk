@@ -1,0 +1,13 @@
+Plain-Language Desk specification coverage check
+spec: docs/plain-language-desk-gap-analysis-and-spec.md
+run: 2026-12-19 15:59:35 UTC (2026-12-19 07:59 AM PST)
+findings_defined: 46
+findings_in_risk_index: 46
+findings_in_traceability_matrix: 46
+findings_unaddressed: 0
+requirements_defined: 28
+requirements_supported: 28
+requirements_unsupported: 0
+errors:
+  - none
+result: PASS

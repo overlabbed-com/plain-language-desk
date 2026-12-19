@@ -1,28 +1,6 @@
 #!/usr/bin/env bash
 # Deploy plain-language-desk to Amazon Bedrock AgentCore Runtime.
-# Two runtimes share one image and one role: /score and /improve are separate
-# routes, and an AgentCore HTTP runtime forwards every invoke to ONE path.
-#
-# MODE=test (default)  name base plain_language_desk_test, env=test tag;
-#                      teardown.sh deletes it freely.
-# MODE=prod            name base plain_language_desk, env=prod tag; meant to
-#                      stay up. teardown.sh refuses prod names unless FORCE=1.
-#
-# Required env:
-#   ACCOUNT_ID    AWS account number
-#   REGION        region (AgentCore Runtime: arm64 microVMs; eu-west-2 verified)
-#   IMAGE_URI     <account>.dkr.ecr.<region>.amazonaws.com/<repo>:<tag>  (arm64!)
-#   RUNTIME_ROLE_ARN  existing role, or set CREATE_ROLE=1 to create the minimal one
-# Optional env:
-#   MODE          test (default) | prod
-#   NAME_BASE     override the name base (default per MODE, see above)
-#   CREATE_ECR=1  create the ECR repository named in IMAGE_URI if absent
-# Inference backend (omit for deterministic-only /score):
-#   INFERENCE_BASE_URL  e.g. https://bedrock-runtime.eu-west-2.amazonaws.com/openai/v1
-#   INFERENCE_MODEL     e.g. openai.gpt-oss-20b-1:0
-#   INFERENCE_API_KEY   Bedrock API key (IAM service-specific credential)
-#   INFERENCE_EXTRA_JSON  e.g. {"reasoning_effort":"low"}
-# AWS CLI v2 >= 2.39 required (port/path in protocol-configuration).
+# Two runtimes share one image and one role: /score and /improve are separate routes.
 set -euo pipefail
 
 : "${ACCOUNT_ID:?}" "${REGION:?}" "${IMAGE_URI:?}"
@@ -31,75 +9,106 @@ case "$MODE" in test|prod) ;; *) echo "MODE must be test or prod" >&2; exit 1;; 
 DEFAULT_BASE="plain_language_desk"
 [ "$MODE" = "test" ] && DEFAULT_BASE="plain_language_desk_test"
 NAME_BASE="${NAME_BASE:-$DEFAULT_BASE}"
-
-# Two derived values reach the policy helper through os.environ, so they must be
-# exported, not merely set: a shell variable is invisible to a Python child, and
-# CREATE_ROLE=1 died on KeyError 'ECR_REPO' until this was exported.
-ECR_REPO="${IMAGE_URI##*/}"; ECR_REPO="${ECR_REPO%%:*}"
-export NAME_BASE ECR_REPO
-AWS="aws"
-$AWS --version | grep -q "aws-cli/2" || { echo "AWS CLI v2 required"; exit 1; }
-
-ENV_ARGS=()
-if [ -n "${INFERENCE_BASE_URL:-}" ]; then
-  # JSON form: the shorthand key=value map cannot carry values containing
-  # commas/quotes/equals (e.g. INFERENCE_EXTRA_JSON={"reasoning_effort":"low"}).
-  ENV_JSON=$(python3 -c 'import json,os;print(json.dumps({k:os.environ.get(k,"") for k in ["INFERENCE_BASE_URL","INFERENCE_MODEL","INFERENCE_API_KEY","INFERENCE_EXTRA_JSON","AUTH_TOKEN"]}))')
-  ENV_ARGS+=(--environment-variables "$ENV_JSON")
+if [[ ! "$NAME_BASE" =~ ^[a-zA-Z][a-zA-Z0-9_]{0,38}$ ]]; then
+  echo "NAME_BASE must match [a-zA-Z][a-zA-Z0-9_]{0,38}" >&2; exit 1
 fi
 
+NETWORK_MODE="${NETWORK_MODE:-PUBLIC}"
+if [ "$NETWORK_MODE" != "PUBLIC" ]; then
+  echo "NETWORK_MODE=$NETWORK_MODE is not implemented by this kit; use PUBLIC with AUTH_TOKEN or configure the runtime network manually" >&2
+  exit 1
+fi
+if [ -z "${AUTH_TOKEN:-}" ] && [ -z "${AUTH_TOKENS:-}" ] && [ "${ALLOW_ANONYMOUS:-0}" != "1" ]; then
+  echo "refusing PUBLIC AgentCore runtime without AUTH_TOKEN/AUTH_TOKENS; set AUTH_TOKEN or explicitly set ALLOW_ANONYMOUS=1" >&2
+  exit 1
+fi
+
+ECR_REPO="${IMAGE_URI##*/}"; ECR_REPO="${ECR_REPO%%:*}"
+export NAME_BASE ECR_REPO
+AWS="${AWS:-aws}"
+"$AWS" --version | grep -q "aws-cli/2" || { echo "AWS CLI v2 required" >&2; exit 1; }
+
+ENV_JSON=$(python3 - <<'PY'
+import json, os
+keys = [
+    "INFERENCE_BASE_URL", "INFERENCE_MODEL", "INFERENCE_API_KEY", "INFERENCE_EXTRA_JSON",
+    "INFERENCE_TIMEOUT", "INFERENCE_MAX_RETRIES", "INFERENCE_MAX_TOKENS", "AUTH_TOKEN",
+    "AUTH_TOKENS", "ALLOW_ANONYMOUS", "BAR", "MAX_ROUNDS", "RULESET_PATH", "SCORER_TIMEOUT",
+    "LOG_LEVEL", "IMPROVE_DEADLINE", "ALLOW_SCORE_ONLY", "ALLOW_INSECURE_INFERENCE",
+    "RATE_LIMIT_PER_MINUTE", "MAX_CONCURRENT_SCORES", "MAX_CONCURRENT_MODEL_CALLS",
+    "CONCURRENCY_QUEUE_TIMEOUT", "BATCH_MAX_DOCUMENTS", "BUNDLE_TRUSTED_KEYS",
+]
+print(json.dumps({key: os.environ[key] for key in keys if os.environ.get(key) not in (None, "")}))
+PY
+)
+
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/pld-deploy.XXXXXX")"
+chmod 700 "$TMP_DIR"
+cleanup() { find "$TMP_DIR" -type f -delete 2>/dev/null || true; rmdir "$TMP_DIR" 2>/dev/null || true; }
+trap cleanup EXIT
+printf '%s' "$ENV_JSON" > "$TMP_DIR/env.json"
+chmod 600 "$TMP_DIR/env.json"
+unset ENV_JSON
+
 if [ "${CREATE_ECR:-0}" = "1" ]; then
-  $AWS ecr describe-repositories --repository-names "$ECR_REPO" --region "$REGION" >/dev/null 2>&1 \
-    || $AWS ecr create-repository --repository-name "$ECR_REPO" --region "$REGION" >/dev/null \
+  "$AWS" ecr describe-repositories --repository-names "$ECR_REPO" --region "$REGION" >/dev/null 2>&1 \
+    || "$AWS" ecr create-repository --repository-name "$ECR_REPO" --region "$REGION" >/dev/null \
     && echo "ECR repository ready: $ECR_REPO"
 fi
 
 if [ "${CREATE_ROLE:-0}" = "1" ]; then
   ROLE_NAME="${ROLE_NAME:-${NAME_BASE}-role}"
-  aws iam create-role --role-name "$ROLE_NAME" \
+  "$AWS" iam create-role --role-name "$ROLE_NAME" \
     --assume-role-policy-document file://"$(dirname "$0")"/iam-trust.json 2>/dev/null || true
-  # Least privilege: ECR repo ARN + this name base's log-group prefix, not
-  # account-wide "*" (GetAuthorizationToken is account-scoped by AWS design).
-  POLICY=$(python3 -c '
-import json, os
-acct, region, repo, base = (os.environ[k] for k in ("ACCOUNT_ID","REGION","ECR_REPO","NAME_BASE"))
-print(json.dumps({"Version":"2012-10-17","Statement":[
-  {"Effect":"Allow","Action":"ecr:GetAuthorizationToken","Resource":"*"},
-  {"Effect":"Allow","Action":["ecr:BatchGetImage","ecr:GetDownloadUrlForLayer"],
-   "Resource":f"arn:aws:ecr:{region}:{acct}:repository/{repo}"},
-  {"Effect":"Allow","Action":["logs:CreateLogGroup","logs:CreateLogStream","logs:PutLogEvents","logs:DescribeLogStreams"],
-   "Resource":f"arn:aws:logs:{region}:{acct}:log-group:/aws/bedrock-agentcore/runtimes/{base}_*"},
-]}))')
-  echo "$POLICY" > "${TMPDIR:-/tmp}/pld-runtime-policy.json" && chmod 600 "${TMPDIR:-/tmp}/pld-runtime-policy.json"
-  aws iam put-role-policy --role-name "$ROLE_NAME" --policy-name ecr-logs-minimal \
-    --policy-document file://"${TMPDIR:-/tmp}/pld-runtime-policy.json"
+  POLICY_FILE="$TMP_DIR/runtime-policy.json"
+  python3 - "$POLICY_FILE" "$ACCOUNT_ID" "$REGION" "$ECR_REPO" "$NAME_BASE" <<'PY'
+import json, sys
+out, account, region, repo, base = sys.argv[1:]
+policy = {"Version": "2012-10-17", "Statement": [
+    {"Effect": "Allow", "Action": "ecr:GetAuthorizationToken", "Resource": "*"},
+    {"Effect": "Allow", "Action": ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"],
+     "Resource": f"arn:aws:ecr:{region}:{account}:repository/{repo}"},
+    {"Effect": "Allow", "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"],
+     "Resource": f"arn:aws:logs:{region}:{account}:log-group:/aws/bedrock-agentcore/runtimes/{base}_*"},
+]}
+open(out, "w", encoding="utf-8").write(json.dumps(policy))
+PY
+  chmod 600 "$POLICY_FILE"
+  "$AWS" iam put-role-policy --role-name "$ROLE_NAME" --policy-name ecr-logs-minimal \
+    --policy-document "file://$POLICY_FILE"
   RUNTIME_ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/${ROLE_NAME}"
 fi
 : "${RUNTIME_ROLE_ARN:?set RUNTIME_ROLE_ARN or CREATE_ROLE=1}"
 
-create_runtime() { # $1 suffix, $2 path
-  local ID="${NAME_BASE}_${1}" attempt out
-  # A role created moments ago is not assumable by the service yet, and the API
-  # says so as "Role validation failed ... verify that the role exists and its
-  # trust policy allows assumption by this service". That one error is
-  # propagation; every other error is real and returns immediately.
+create_runtime() {
+  local ID="${NAME_BASE}_${1}" attempt out input_file
+  input_file="$TMP_DIR/create-${1}.json"
+  python3 - "$input_file" "$ID" "$IMAGE_URI" "$RUNTIME_ROLE_ARN" "$NETWORK_MODE" "$2" "$MODE" "$TMP_DIR/env.json" <<'PY'
+import json, sys
+out, name, image, role, network, path, mode, env_file = sys.argv[1:]
+payload = {
+    "agentRuntimeName": name,
+    "agentRuntimeArtifact": {"containerConfiguration": {"containerUri": image}},
+    "roleArn": role,
+    "networkConfiguration": {"networkMode": network},
+    "protocolConfiguration": {"serverProtocol": "HTTP", "port": 8080, "path": path},
+    "description": f"plain-language-desk ({mode})",
+    "tags": {"project": "plain-language-desk", "env": mode},
+    "environmentVariables": json.loads(open(env_file, encoding="utf-8").read()),
+}
+open(out, "w", encoding="utf-8").write(json.dumps(payload))
+PY
+  chmod 600 "$input_file"
   for attempt in 1 2 3 4 5; do
-    if out=$($AWS bedrock-agentcore-control create-agent-runtime \
-      --agent-runtime-name "$ID" \
-      --agent-runtime-artifact "{\"containerConfiguration\":{\"containerUri\":\"$IMAGE_URI\"}}" \
-      --role-arn "$RUNTIME_ROLE_ARN" \
-      --network-configuration '{"networkMode":"PUBLIC"}' \
-      --protocol-configuration "{\"serverProtocol\":\"HTTP\",\"port\":8080,\"path\":\"$2\"}" \
-      --description "plain-language-desk ($MODE)" \
-      --tags "project=plain-language-desk,env=$MODE" \
-      ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} \
+    if out=$("$AWS" bedrock-agentcore-control create-agent-runtime \
+      --cli-input-json "file://$input_file" \
       --region "$REGION" --output json --no-cli-pager 2>&1); then
       printf '%s\n' "$out" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d["agentRuntimeId"])'
       return 0
     fi
     case "$out" in
       *"Role validation failed"*)
-        echo "role not assumable yet (attempt $attempt of 5); retrying in 10s" >&2
+        echo "role not assumable yet (attempt $attempt of 5); retrying" >&2
         sleep 10 ;;
       *) echo "$out" >&2; return 1 ;;
     esac
@@ -108,16 +117,17 @@ create_runtime() { # $1 suffix, $2 path
   return 1
 }
 
-wait_ready() { # $1 runtime id
+wait_ready() {
+  local id="$1" st
   for _ in $(seq 1 40); do
-    ST=$($AWS bedrock-agentcore-control get-agent-runtime --agent-runtime-id "$1" \
+    st=$("$AWS" bedrock-agentcore-control get-agent-runtime --agent-runtime-id "$id" \
       --region "$REGION" --output json --no-cli-pager 2>/dev/null \
       | python3 -c 'import sys,json;print(json.load(sys.stdin).get("status","?"))' 2>/dev/null || echo "?")
-    [ "$ST" = "READY" ] && { echo "$1 READY"; return 0; }
-    [ "$ST" = "CREATE_FAILED" ] && { echo "$1 CREATE_FAILED"; return 1; }
+    [ "$st" = "READY" ] && { echo "$id READY"; return 0; }
+    [ "$st" = "CREATE_FAILED" ] && { echo "$id CREATE_FAILED" >&2; return 1; }
     sleep 15
   done
-  echo "$1 not READY after timeout"; return 1
+  echo "$id not READY after timeout" >&2; return 1
 }
 
 SCORE_ID=$(create_runtime score /score)

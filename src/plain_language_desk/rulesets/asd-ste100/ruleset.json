@@ -4,5 +4,20 @@
   "bar": 80,
   "scorer": "STE/1.0",
   "source": "ASD-STE100 Simplified Technical English, Issue 9 (January 2025) — structural rule categories only; the ~900-word approved dictionary is deliberately not reproduced (reproduction restricted by ASD)",
-  "modes": ["minimal", "full"]
+  "modes": [
+    "minimal",
+    "full"
+  ],
+  "exempt_below_words": 50,
+  "language": "en",
+  "conformance_scope": {
+    "standard": "ASD-STE100 Simplified Technical English Issue 9",
+    "edition": "9 (2025-01)",
+    "mechanical_rules": 7,
+    "excluded": [
+      "The license-restricted approved-word dictionary is not reproduced."
+    ],
+    "limits": "Structural rule categories only. The approved dictionary is not checked. A score is not certified STE compliance."
+  },
+  "acronym_whitelist": []
 }

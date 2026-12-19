@@ -6,9 +6,12 @@
 # wheels are ABI-bound (a cp312 wheel will not load on a 3.15 runtime).
 FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS builder
 WORKDIR /build
+COPY requirements.lock requirements-build.lock ./
+RUN pip install --no-cache-dir --require-hashes -r requirements-build.lock \
+    && pip install --no-cache-dir --no-deps --require-hashes --target=/app/site-packages -r requirements.lock
 COPY pyproject.toml ./
 COPY src ./src
-RUN pip install --no-cache-dir --target=/app/site-packages .
+RUN pip install --no-cache-dir --no-deps --no-build-isolation --target=/app/site-packages .
 
 # Runtime: distroless python3-debian13:nonroot — non-root (uid 65532) by
 # default, no shell, no package manager, pinned python minor (3.13).

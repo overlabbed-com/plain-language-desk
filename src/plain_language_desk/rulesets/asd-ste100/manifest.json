@@ -1,0 +1,17 @@
+{
+  "bundle_id": "asd-ste100",
+  "files": {
+    "RULESET.md": "745471b9baeb254ee768618d9395b1c9f7a01ead99df13d7bfc9d0487658dc73",
+    "golden/bad.md": "db2233d7b47c3b55d2928608bf9a35bd7c13bf65195ac6dc486065b5a2fe5ddb",
+    "golden/clean.md": "92652dcd5e8ce54855dfd45129ad0e39fcb37152fcf16c54661acc50a57efeb0",
+    "golden/mid.md": "e288ea809b35e54e1d6ad93d519188028626e02748fffca84aabd2d2d7e62ea7",
+    "rewrite-prompt-full.txt": "51b195c1406c526d9160c585ffa5cfcb9bd99528f5ba736570fafd4dae403952",
+    "rewrite-prompt-minimal.txt": "1345868ac857091cf790e47005da9aa42bab4f3cd647dc5fea0111918b680cc7",
+    "ruleset.json": "6c5b165d5ac65d6c8309cf81365a85c288a573ca61127da1952be7396046a69a",
+    "scorer.py": "6856cdffb59e72f670ea709402465de6c1fb97c4bb624b4732cfa96adf3c2575"
+  },
+  "key_id": "pld-release-2026-12",
+  "schema": 1,
+  "signature": "rC7g27LFktc4Y5cgHMAN0aSJTBIIbKxc8IFqIyZnbH4LSE4736g+VbK33hJhtBZc7n78cCS6AyZsyxbpl0tyBw==",
+  "version": "1.0.0"
+}
