@@ -1,8 +1,5 @@
-# Deny-by-default posture: ingress
-# only from inside the namespace, egress only DNS + the inference endpoint.
-# The egress rules below allow any HTTPS egress so INFERENCE_BASE_URL can point
-# anywhere OpenAI-compatible; if your engine is a known Service, replace the
-# `ipBlock` with its namespace/pod selector and drop the rest.
+# Deny-by-default ingress: same-namespace pods and the standard ingress-nginx
+# controller namespace. Adjust the namespace label for another ingress controller.
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -19,7 +16,14 @@ spec:
     - Ingress
   ingress:
     - from:
-        - podSelector: {}  # same namespace
+        - podSelector: {}
+      ports:
+        - port: 8080
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
       ports:
         - port: 8080
           protocol: TCP
@@ -38,8 +42,6 @@ spec:
   policyTypes:
     - Egress
   egress:
-    # DNS (CoreDNS) — without a :53 rule an Egress policy denies DNS and every
-    # inference call dies at name resolution (the log-triage lesson).
     - to:
         - namespaceSelector:
             matchLabels:
@@ -52,13 +54,11 @@ spec:
           protocol: UDP
         - port: 53
           protocol: TCP
-    # The OpenAI-compatible engine — any endpoint, over HTTPS (or plain HTTP
-    # for an in-cluster gateway). Tighten to a pod selector when you know it.
+    # HTTPS inference endpoints only. A plain-HTTP in-cluster gateway needs a
+    # deliberate policy exception and ALLOW_INSECURE_INFERENCE=1 on the workload.
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
       ports:
         - port: 443
-          protocol: TCP
-        - port: 80
           protocol: TCP

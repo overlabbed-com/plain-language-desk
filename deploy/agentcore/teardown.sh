@@ -1,53 +1,80 @@
 #!/usr/bin/env bash
-# Remove the runtimes deploy.sh created (matched by NAME_BASE prefix), plus the
-# role when CREATE_ROLE=1 was used, plus the AgentCore log groups.
-#
-# Safety: a NAME_BASE without "test" is treated as prod and refused unless
-# FORCE=1. Set NAME_BASE to the deploy.sh value; MODE must match too.
-#
-# DeleteAgentRuntime takes the FULL runtime id (name-suffix). Passing the bare
-# name returns a misleading AccessDenied (lesson 10 in the README) — this
-# script resolves names to full ids before deleting.
-set -uo pipefail
-AWS="aws"
-$AWS --version | grep -q "aws-cli/2" || { echo "AWS CLI v2 required"; exit 1; }
-: "${REGION:?}"; MODE="${MODE:-test}"
-NAME_BASE="${NAME_BASE:-plain_language_desk$([ "$MODE" = test ] && echo _test)}"
-if [[ "$NAME_BASE" != *test* && "${FORCE:-0}" != "1" ]]; then
-  echo "refusing: NAME_BASE '$NAME_BASE' looks like a prod deploy; set FORCE=1 to delete it" >&2
+# Remove only the exact two runtimes deployed for NAME_BASE, their log groups,
+# and optionally the role created by deploy.sh.
+set -euo pipefail
+AWS="${AWS:-aws}"
+MODE="${MODE:-test}"
+case "$MODE" in test|prod) ;; *) echo "MODE must be test or prod" >&2; exit 1;; esac
+: "${REGION:?}"
+DEFAULT_BASE="plain_language_desk"
+[ "$MODE" = "test" ] && DEFAULT_BASE="plain_language_desk_test"
+NAME_BASE="${NAME_BASE:-$DEFAULT_BASE}"
+if [[ ! "$NAME_BASE" =~ ^[a-zA-Z][a-zA-Z0-9_]{0,38}$ ]]; then
+  echo "NAME_BASE must match [a-zA-Z][a-zA-Z0-9_]{0,38}" >&2; exit 1
+fi
+if [ "$MODE" != "test" ] && [ "${FORCE:-0}" != "1" ]; then
+  echo "refusing to delete MODE=$MODE resources; set FORCE=1 if you really mean it" >&2
   exit 1
 fi
-echo "deleting runtimes with name base: $NAME_BASE (env=$MODE)"
-# Resolve every live runtime whose id starts with the name base, then delete
-# by full id — never by bare name.
-IDS=$($AWS bedrock-agentcore-control list-agent-runtimes --region "$REGION" --no-cli-pager --output json 2>/dev/null \
-  | python3 -c "
-import sys, json
-d = json.load(sys.stdin)
-items = d.get('agentRuntimes') or d.get('items') or []
-print('\n'.join(i['agentRuntimeId'] for i in items if i['agentRuntimeId'].startswith('$NAME_BASE')))")
-if [ -z "$IDS" ]; then echo "no runtimes found for $NAME_BASE"; else
-  for ID in $IDS; do
-    if OUT=$($AWS bedrock-agentcore-control delete-agent-runtime --agent-runtime-id "$ID" \
-      --region "$REGION" --no-cli-pager 2>&1); then
-      echo "delete requested: $ID ($(echo "$OUT" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("status","?"))' 2>/dev/null || echo '?'))"
-    else
-      echo "DELETE FAILED for $ID: $OUT"
-    fi
+"$AWS" --version | grep -q "aws-cli/2" || { echo "AWS CLI v2 required" >&2; exit 1; }
+
+TMP_FILE="$(mktemp "${TMPDIR:-/tmp}/pld-teardown.XXXXXX")"
+cleanup() { find "$TMP_FILE" -type f -delete 2>/dev/null || true; }
+trap cleanup EXIT
+
+"$AWS" bedrock-agentcore-control list-agent-runtimes --region "$REGION" --no-cli-pager --output json \
+  | P_BASE="$NAME_BASE" python3 -c '
+import json, os, re, sys
+data = json.load(sys.stdin)
+base = os.environ["P_BASE"]
+targets = {base + "_score", base + "_improve"}
+pattern = re.compile(r"^" + re.escape(base) + r"_(?:score|improve)(?:-[A-Za-z0-9]+)?$")
+for item in data.get("agentRuntimes") or data.get("items") or []:
+    ident = item.get("agentRuntimeId", "")
+    name = item.get("agentRuntimeName", "")
+    if name in targets or pattern.match(name) or pattern.match(ident):
+        print(ident + "\t" + (name or ident))
+' > "$TMP_FILE"
+
+if [ ! -s "$TMP_FILE" ]; then
+  echo "no exact runtimes found for ${NAME_BASE}_score and ${NAME_BASE}_improve"
+else
+  while IFS=$'\t' read -r ID NAME; do
+    [ -z "$ID" ] && continue
+    out=$("$AWS" bedrock-agentcore-control delete-agent-runtime --agent-runtime-id "$ID" \
+      --region "$REGION" --no-cli-pager 2>&1) || { echo "DELETE FAILED for $ID: $out" >&2; exit 1; }
+    echo "delete requested: $ID ($NAME)"
+  done < "$TMP_FILE"
+  # Wait until both runtimes are gone before removing their log groups.
+  for _ in $(seq 1 20); do
+    remaining=$("$AWS" bedrock-agentcore-control list-agent-runtimes --region "$REGION" --no-cli-pager --output json \
+      | P_BASE="$NAME_BASE" python3 -c '
+import json, os, sys
+data = json.load(sys.stdin)
+base = os.environ["P_BASE"]
+targets = {base + "_score", base + "_improve"}
+import re
+pattern = re.compile(r"^" + re.escape(base) + r"_(?:score|improve)(?:-[A-Za-z0-9]+)?$")
+print(sum(1 for item in (data.get("agentRuntimes") or data.get("items") or []) if item.get("agentRuntimeName") in targets or pattern.match(item.get("agentRuntimeName", "")) or pattern.match(item.get("agentRuntimeId", ""))))
+')
+    [ "$remaining" = "0" ] && break
+    sleep 3
+  done
+  # Log groups can be recreated by a draining runtime; do two exact-name passes.
+  for pass in 1 2; do
+    while IFS=$'\t' read -r ID NAME; do
+      [ -z "$ID" ] && continue
+      LG="/aws/bedrock-agentcore/runtimes/${ID}-DEFAULT"
+      "$AWS" logs delete-log-group --log-group-name "$LG" --region "$REGION" >/dev/null 2>&1 \
+        && echo "deleted log group $LG" || echo "log group $LG absent or already gone"
+    done < "$TMP_FILE"
+    [ "$pass" = "1" ] && sleep 2
   done
 fi
+
 if [ "${CREATE_ROLE:-0}" = "1" ]; then
   ROLE_NAME="${ROLE_NAME:-${NAME_BASE}-role}"
-  $AWS iam delete-role-policy --role-name "$ROLE_NAME" --policy-name ecr-logs-minimal 2>/dev/null
-  $AWS iam delete-role --role-name "$ROLE_NAME" 2>/dev/null && echo "deleted role $ROLE_NAME" || echo "role $ROLE_NAME absent"
+  "$AWS" iam delete-role-policy --role-name "$ROLE_NAME" --policy-name ecr-logs-minimal 2>/dev/null || true
+  "$AWS" iam delete-role --role-name "$ROLE_NAME" 2>/dev/null && echo "deleted role $ROLE_NAME" || echo "role $ROLE_NAME absent"
 fi
-# The CloudWatch log group AgentCore auto-creates outlives the runtime. Delete
-# ONLY the exact groups of the runtimes resolved above (an exact-name match —
-# a substring match once wiped shared log groups that merely contained the
-# name base; THREAT-MODEL TB5-2).
-for ID in $IDS; do
-  LG="/aws/bedrock-agentcore/runtimes/$ID-DEFAULT"
-  $AWS logs delete-log-group --log-group-name "$LG" --region "$REGION" 2>/dev/null \
-    && echo "deleted $LG" || echo "log group $LG absent or already gone"
-done
-echo "teardown done — verify: list-agent-runtimes returns none for $NAME_BASE"
+echo "teardown done — verify list-agent-runtimes returns no ${NAME_BASE}_score or ${NAME_BASE}_improve"

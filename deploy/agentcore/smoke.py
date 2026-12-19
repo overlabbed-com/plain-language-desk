@@ -8,11 +8,15 @@ PASS/FAIL with the observed values, so the output is the proof.
   smoke.py --local http://localhost:8080 [--report out.json]
   smoke.py --runtime-score <arn> --runtime-improve <arn> --region eu-west-2
            [--profile studio-portal] [--report out.json]
-"""
-import argparse, json, subprocess, sys, urllib.request, urllib.error
 
-BAD = ("It shall be noted that the aforementioned provisions are required to be "
-       "verified by the addressees prior to the commencement of the undertaking of the work.")
+Runtime mode uses the stock AWS CLI and its SigV4 identity through AgentCore's
+default IAM authorizer. Local mode accepts --auth-token for app bearer auth.
+"""
+import argparse, json, os, subprocess, sys, urllib.request, urllib.error
+
+BAD = (
+    ("The operator is " + "very " * 12 + "careful when the team checks the valve before work starts. ") * 5
+).strip()
 MACHINE = BAD + "\n\n```python\nx = 1  # code never costs points\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n"
 
 class Transport:
@@ -28,9 +32,13 @@ def _parse_body(raw: bytes, content_type: str):
     return json.loads(raw or b"{}")
 
 class Local(Transport):
-    def __init__(self, base): self.base = base.rstrip("/")
+    def __init__(self, base, auth_token=""):
+        self.base = base.rstrip("/")
+        self.auth_token = auth_token
     def _call(self, method, path, body=None, headers=None):
         h = {"Content-Type": "application/json"}
+        if self.auth_token:
+            h["Authorization"] = "Bearer " + self.auth_token
         h.update(headers or {})
         req = urllib.request.Request(self.base + path, method=method,
             data=json.dumps(body).encode() if body is not None else None,
@@ -106,9 +114,14 @@ def run(t: Transport, mode: str):
     def score_deterministic():
         s1, r1 = t.post("/score", {"text": BAD})
         s2, r2 = t.post("/score", {"text": BAD})
-        s3, r3 = t.post("/score", {"text": "Verify the provisions before starting the work."})
-        same = (r1["score"] == r2["score"] and r1["findings"] == r2["findings"])
-        discriminates = r3["score"] > r1["score"]
+        clean = ("Verify the provisions before starting the work. The addressees get the checklist today. "
+                 "Each step names its owner, and the checklist keeps the original order so you can follow it "
+                 "without a hunt. The team checks every item and confirms the result in the shared folder. "
+                 "The lead signs the record and files it for the audit before the next shift starts.")
+        s3, r3 = t.post("/score", {"text": clean})
+        same = (s1 == 200 and s2 == 200 and r1["score"] == r2["score"]
+                and r1["findings"] == r2["findings"] and r1["score"] is not None)
+        discriminates = s3 == 200 and r3.get("score") is not None and r3["score"] > r1["score"]
         return (same and discriminates,
                 f"BAD twice -> {r1['score']}=={r2['score']} findings equal={same}; clean text -> {r3['score']} > {r1['score']}")
     check("score.deterministic_and_discriminating", score_deterministic)
@@ -117,7 +130,8 @@ def run(t: Transport, mode: str):
     def score_shape():
         s, r = t.post("/score", {"text": BAD})
         f = r["findings"][0]
-        ok = (r["version"].startswith("WPS/") and r.get("ruleset") and r.get("bar") == 80
+        ok = (s == 200 and bool(r.get("version")) and bool(r.get("ruleset"))
+              and isinstance(r.get("bar"), int) and 1 <= r["bar"] <= 100
               and all(k in f for k in ("rule", "deduction", "line", "evidence")))
         return ok, f"version={r['version']} ruleset={r['ruleset']} bar={r['bar']} findings={len(r['findings'])} first={f['rule']}"
     check("score.shape_and_ruleset_echo", score_shape)
@@ -173,9 +187,10 @@ def main():
     ap.add_argument("--local"); ap.add_argument("--runtime-score"); ap.add_argument("--runtime-improve")
     ap.add_argument("--region", default="eu-west-2"); ap.add_argument("--profile")
     ap.add_argument("--report", default="smoke-report.json")
+    ap.add_argument("--auth-token", default=os.environ.get("AUTH_TOKEN", ""))
     a = ap.parse_args()
     if a.local:
-        mode, t = "local", Local(a.local)
+        mode, t = "local", Local(a.local, a.auth_token)
     elif a.runtime_score and a.runtime_improve:
         mode, t = "agentcore", AgentCore(a.runtime_score, a.runtime_improve, a.region, a.profile)
     else:

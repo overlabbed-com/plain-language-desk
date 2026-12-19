@@ -1,0 +1,17 @@
+{
+  "bundle_id": "faa-plain-language",
+  "files": {
+    "RULESET.md": "a7b6eb47ca87267ad590df19105fe7be7b44a888728009c60cb33fd91a0df91f",
+    "golden/bad.md": "854fc5dba7b022d69f5c64331481e86ebd52a960e7acc24a6a84f161639b6456",
+    "golden/clean.md": "7346a143701e2df7764b238e84e39ad97b4ac4518fd03b8f35b6bcdf75697934",
+    "golden/mid.md": "4b9b12d05d28565538912747496849be88569c6dffc58ae47f4356902637de3b",
+    "rewrite-prompt-full.txt": "d09f4641a5291ad3cd226b41ff4accb75d716048476a0156381122ea71a696e7",
+    "rewrite-prompt-minimal.txt": "f7c4cd197cac3e76b6fba2bd4a24036e0bf09a33cdb9e8237ff0ce787d4c1b41",
+    "ruleset.json": "ff4af42a15bb9311f8594b68786ff65dcfa97e3b434ab5e013fa9300889384d4",
+    "scorer.py": "5465d64b735f1d49f9fb692e9ca4a1b15e0a24e13881d8cf7fcde6f9f61e0914"
+  },
+  "key_id": "pld-release-2026-12",
+  "schema": 1,
+  "signature": "MkDUTZiCJzRg/toPmCNCPTrj1Ojnnbz18fm5wzvnclvcoHRU1jSS5pUFQ786vxHymAkNY1k4bok9nF5WSE7LAA==",
+  "version": "1.0.0"
+}

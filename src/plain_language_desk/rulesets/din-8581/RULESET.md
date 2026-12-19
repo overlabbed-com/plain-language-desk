@@ -8,6 +8,11 @@ in one commit.
 scorer's rules, word lists, and findings are German; the rewrite prompts are
 German.
 
+**Covered:** German markdown and plain-text prose. **Exempt — machine-necessary
+formatting:** code blocks, front matter, tables, and links are stripped before
+scoring. A document that strips to fewer than 50 words of prose is exempt.
+The threshold is `exempt_below_words` in `ruleset.json`.
+
 ## Source and scope
 
 DIN 8581-1 (published 2024-04-26), *Einfache Sprache — Anwendung für das
@@ -47,7 +52,7 @@ deduction, only the ratio deducts. Modality is never flagged: hedges
 | DIN-R4 | Satzebene | Active voice; passive ratio at or below 15 percent (over 25 percent doubles the deduction); no "Es wird" opener without an actor | −10, −20; −1 each |
 | DIN-R5 | Satzebene (Zeitformen) | No "würde" periphrasis; use the main verb | −1 each |
 | DIN-R6 | Wortebene | Write abbreviations out ("z. B." → "zum Beispiel", "bzw.", "usw.", "ggf.", "d. h.", …) | −2 each |
-| DIN-R7 | Wortebene | Write numbers one to twelve as digits | −1 each |
+| DIN-R7 | Wortebene | Write numbers two to twelve as digits | −1 each |
 | DIN-R8 | 7.1.2 bekannte Wörter | No hidden verbs ("zur Verfügung stellen" → "bereitstellen"); no avoidable foreign words ("Applikation" → "Anwendung") | −2 each |
 | DIN-R9 | Textebene (Textstruktur) | No prose paragraph over 120 words; a document over 300 words carries headings; no generic one-word heading (Allgemeines, Übersicht, Sonstiges, …) | −2 each; −10; −2 each |
 
@@ -63,9 +68,11 @@ chapter (typography, font size, images) — presentation, not prose.
 ## Scoring
 
 Starts at 100 and subtracts each finding's deduction, floor 0, cap 30 per
-rule class. Bands: 90 or more green, 80–89 passes, 65–79 concerns, below 65
-fails. **The bar is 80** (`ruleset.json` → `bar`; the `BAR` environment
-variable overrides it).
+rule class. **The bar is 80** (`ruleset.json` → `bar`; `BAR` or a request can
+override it from 1 through 100). `passed` is true when the score meets the
+effective bar. Band labels are relative to the bar: `green` at or above
+`min(100, max(90, bar))`, `pass` at or above the bar, `below_bar` below the
+bar, and `exempt` when the document is exempt.
 
 ## The rewrite prompts
 

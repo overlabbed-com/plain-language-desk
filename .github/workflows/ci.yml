@@ -15,18 +15,37 @@ jobs:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
-          python-version: '3.12'
-      - run: pip install -e '.[dev]'
-      - run: python -m pytest tests -q
+          python-version: '3.13'
+      - name: Install locked development dependencies
+        run: |
+          pip install --require-hashes -r requirements-dev.lock
+          pip install --no-deps --no-build-isolation -e .
+      - name: Syntax checks
+        run: |
+          python -m compileall -q src tests
+          bash -n deploy/agentcore/deploy.sh deploy/agentcore/teardown.sh deploy/agentcore/invoke.sh
+          bash -n scripts/prove-image.sh scripts/verify-image.sh
+      - name: Run tests
+        run: python -m pytest tests -q --cov=plain_language_desk --cov-report=term --cov-fail-under=75
+      - name: Verify spec coverage and writing score
+        run: |
+          python scripts/check_spec_coverage.py --log /tmp/spec-coverage.log
+          python src/plain_language_desk/vendor/writing-score.py --file docs/plain-language-desk-gap-analysis-and-spec.md --json > /tmp/writing.json
+          python - <<'PY'
+          import json
+          result = json.load(open('/tmp/writing.json'))['files'][0]
+          assert result['score'] >= 80, result['score']
+          print('writing score', result['score'])
+          PY
 
-  # The image is the deliverable, so the proofs run against the built image.
-  # They run on both architectures the service ships to: AgentCore Runtime is
-  # arm64-only, so proving the amd64 build alone proved an artifact nobody
-  # deploys. Each leg builds natively on its own runner — no emulation, and no
-  # cross-architecture claim the proof cannot back.
   image:
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
@@ -36,10 +55,8 @@ jobs:
           push: false
           load: true
           tags: plain-language-desk:${{ github.sha }}
-
-      - name: Prove — no shell, hardened round-trip, PORT override
+      - name: Prove — no shell, non-root, hardened round-trip, PORT override
         run: bash scripts/prove-image.sh plain-language-desk:${{ github.sha }}
-
       - name: Scan — fail on CRITICAL or HIGH
         uses: aquasecurity/trivy-action@8f28faec26515256b6d22074d1d2a8986f4cbd87
         with:
@@ -47,7 +64,6 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: '1'
-
       - name: SBOM
         uses: aquasecurity/trivy-action@8f28faec26515256b6d22074d1d2a8986f4cbd87
         with:
@@ -59,10 +75,54 @@ jobs:
         with:
           name: sbom
           path: sbom.cdx.json
+      - if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: github.ref == 'refs/heads/main'
+        id: push
+        name: Push proved amd64 image by immutable tag
+        run: |
+          IMAGE=ghcr.io/${{ github.repository }}:${{ github.sha }}-amd64
+          docker tag plain-language-desk:${{ github.sha }} "$IMAGE"
+          docker push "$IMAGE"
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE" | sed 's/^[^@]*@//')
+          case "$DIGEST" in sha256:*) ;; *) echo "invalid digest: $DIGEST" >&2; exit 1;; esac
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "$DIGEST" > digest-amd64.txt
+          echo "amd64 digest: $DIGEST"
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: digest-amd64
+          path: digest-amd64.txt
+      - if: github.ref == 'refs/heads/main'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      - if: github.ref == 'refs/heads/main'
+        name: Sign amd64 digest and attach SBOM attestation
+        env:
+          IMAGE_REF: ghcr.io/${{ github.repository }}@${{ steps.push.outputs.digest }}
+        run: |
+          test -n "${{ steps.push.outputs.digest }}"
+          cosign sign --yes "$IMAGE_REF"
+          cosign attest --yes --predicate sbom.cdx.json --type cyclonedx "$IMAGE_REF"
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/attest-build-provenance@9d57eef8c06cd9d6b433effeeb7a6a77b3ff94ad
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
 
   image-arm64:
     needs: test
     runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
@@ -72,12 +132,8 @@ jobs:
           push: false
           load: true
           tags: plain-language-desk-arm64:${{ github.sha }}
-
-      - name: Prove — no shell, hardened round-trip, PORT override
+      - name: Prove — no shell, non-root, hardened round-trip, PORT override
         run: bash scripts/prove-image.sh plain-language-desk-arm64:${{ github.sha }}
-
-      # Scanned per architecture: one multi-arch tag can resolve to different
-      # package sets per platform, and this is the one that deploys.
       - name: Scan — fail on CRITICAL or HIGH
         uses: aquasecurity/trivy-action@8f28faec26515256b6d22074d1d2a8986f4cbd87
         with:
@@ -85,7 +141,6 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: '1'
-
       - name: SBOM
         uses: aquasecurity/trivy-action@8f28faec26515256b6d22074d1d2a8986f4cbd87
         with:
@@ -97,34 +152,103 @@ jobs:
         with:
           name: sbom-arm64
           path: sbom-arm64.cdx.json
+      - if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: github.ref == 'refs/heads/main'
+        id: push
+        name: Push proved arm64 image by immutable tag
+        run: |
+          IMAGE=ghcr.io/${{ github.repository }}:${{ github.sha }}-arm64
+          docker tag plain-language-desk-arm64:${{ github.sha }} "$IMAGE"
+          docker push "$IMAGE"
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE" | sed 's/^[^@]*@//')
+          case "$DIGEST" in sha256:*) ;; *) echo "invalid digest: $DIGEST" >&2; exit 1;; esac
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "$DIGEST" > digest-arm64.txt
+          echo "arm64 digest: $DIGEST"
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: digest-arm64
+          path: digest-arm64.txt
+      - if: github.ref == 'refs/heads/main'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      - if: github.ref == 'refs/heads/main'
+        name: Sign arm64 digest and attach SBOM attestation
+        env:
+          IMAGE_REF: ghcr.io/${{ github.repository }}@${{ steps.push.outputs.digest }}
+        run: |
+          test -n "${{ steps.push.outputs.digest }}"
+          cosign sign --yes "$IMAGE_REF"
+          cosign attest --yes --predicate sbom-arm64.cdx.json --type cyclonedx "$IMAGE_REF"
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/attest-build-provenance@9d57eef8c06cd9d6b433effeeb7a6a77b3ff94ad
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
 
   publish:
-    # Consumer-ready image: main publishes to GHCR so deploy/k8s and AgentCore
-    # (`agentcore deploy`) consume the same artifact the CI proofs ran against.
-    # Both proof legs must pass first, or a pushed digest proves nothing about
-    # the architecture it was pushed for.
+    # Publish an index over the exact digests that were built, proved, scanned,
+    # and SBOM'd above. This job does not rebuild the image.
     if: github.ref == 'refs/heads/main'
     needs: [image, image-arm64]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
+    env:
+      REPO: ghcr.io/${{ github.repository }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - name: Download proved digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "${{ github.repository }}" --name digest-amd64 --dir digests
+          gh run download "$GITHUB_RUN_ID" --repo "${{ github.repository }}" --name digest-arm64 --dir digests
+          test -s digests/digest-amd64.txt
+          test -s digests/digest-arm64.txt
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+      - name: Publish multi-arch index from proved digests
+        id: publish
+        run: |
+          AMD64=$(tr -d '\r\n' < digests/digest-amd64.txt)
+          ARM64=$(tr -d '\r\n' < digests/digest-arm64.txt)
+          docker buildx imagetools create \
+            --tag ghcr.io/${{ github.repository }}:${{ github.sha }} \
+            --tag ghcr.io/${{ github.repository }}:latest \
+            "$REPO@$AMD64" "$REPO@$ARM64"
+          REF="$REPO:${{ github.sha }}"
+          DIGEST=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$REF")
+          case "$DIGEST" in sha256:*) ;; *) echo "invalid index digest: $DIGEST" >&2; exit 1;; esac
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "index digest: $DIGEST"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      - name: Sign published index and attach provenance attestation
+        env:
+          IMAGE_REF: ghcr.io/${{ github.repository }}@${{ steps.publish.outputs.digest }}
+        run: |
+          test -n "${{ steps.publish.outputs.digest }}"
+          cosign sign --yes "$IMAGE_REF"
+      - uses: actions/attest-build-provenance@9d57eef8c06cd9d6b433effeeb7a6a77b3ff94ad
         with:
-          context: .
-          push: true
-          # AgentCore Runtime microVMs (and Apple Silicon hosts) run arm64;
-          # an amd64-only image cannot deploy there. Both legs above proved
-          # these same two platforms on native hardware.
-          platforms: linux/amd64,linux/arm64
-          tags: |
-            ghcr.io/${{ github.repository }}:${{ github.sha }}
-            ghcr.io/${{ github.repository }}:latest
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.publish.outputs.digest }}
+          push-to-registry: true
+      - name: Verify published index and signed amd64 SBOM
+        run: |
+          bash scripts/verify-image.sh "$REPO@${{ steps.publish.outputs.digest }}"
+          AMD64=$(tr -d '\r\n' < digests/digest-amd64.txt)
+          bash scripts/verify-image.sh --require-sbom "$REPO@$AMD64"

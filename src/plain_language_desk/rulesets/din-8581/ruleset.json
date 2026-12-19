@@ -5,5 +5,20 @@
   "scorer": "DIN8581/1.0",
   "language": "de",
   "source": "DIN 8581-1 (2024-04-26) Einfache Sprache — Anwendung für das Deutsche — Teil 1: Sprachspezifische Festlegungen; encoded from publicly documented rule clauses, not the copyrighted standard text. German-language standard: score German prose.",
-  "modes": ["minimal", "full"]
+  "modes": [
+    "minimal",
+    "full"
+  ],
+  "exempt_below_words": 50,
+  "conformance_scope": {
+    "standard": "DIN 8581-1:2024 Einfache Sprache",
+    "edition": "2024-04-26",
+    "mechanical_rules": 9,
+    "excluded": [
+      "Subordinate-clause counting, synonym consistency, and word familiarity remain judgment-layer.",
+      "Gestaltung (presentation) is not scored."
+    ],
+    "limits": "Mechanical proxies for German prose only. A score is not certified DIN conformance."
+  },
+  "acronym_whitelist": []
 }

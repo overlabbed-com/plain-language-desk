@@ -29,7 +29,8 @@ messages written as files.
 structure a machine consumes: YAML, JSON, schemas, code blocks, frontmatter,
 tables, and strict-format artifacts keep their required shapes. The scorer
 strips all of these and scores only prose. A document that strips to fewer
-than 50 words of prose is exempt from scoring.
+than 50 words of prose is exempt from scoring. The threshold is
+`exempt_below_words` in `ruleset.json`.
 
 ## Deterministic rules (the scorer's canon)
 
@@ -50,15 +51,22 @@ input, same score. Each rule cites its source.
 | WS-08 | Spell out an abbreviation at first use, then the acronym in parentheses; never introduce an acronym for a one-time term; a house whitelist covers shared technical vocabulary | −3 / −1 | Order §6.a.6, Handbook §3.l |
 | WS-09 | A document over 600 words carries headings; no generic one-word heading (general, overview, introduction, misc, other, summary, background, details, notes, information, content, purpose, conclusion, training, transfer) | −10; −2 each | Order §6.c, Handbook §3.m |
 
-The acronym whitelist lives in the scorer as data. Extend it only by a
-deliberate edit to the scorer, noted here and versioned with the bundle.
+The shared acronym whitelist lives in the scorer as data. Private project
+acronyms belong in `acronym_whitelist` in `ruleset.json`, not in the default
+standard list. Extend either list by a deliberate edit, noted in the bundle
+version history.
 
 ## Scoring
 
 Layer 1 starts at 100 and subtracts each finding's deduction, with a floor of
-0 and a cap of 30 per rule class. Bands: 90 or more is green, 80–89 passes,
-65–79 raises concerns, below 65 fails. **The bar is 80** (bundle config:
-`ruleset.json` → `bar`; the `BAR` environment variable overrides it).
+0 and a cap of 30 per rule class. **The bar is 80** (bundle config:
+`ruleset.json` → `bar`; `BAR` or a request can override it from 1 through
+100). `passed` is true when the score meets the effective bar. Band labels
+are relative to the bar: `green` at or above `min(100, max(90, bar))`,
+`pass` at or above the bar, `below_bar` below the bar, and `exempt` when the
+document is exempt. The shared service engine keeps exact source offsets and
+uses this rule set; the vendored WPS/1.4 file stays hash-pinned as the parity
+reference.
 
 ## The rewrite prompts
 

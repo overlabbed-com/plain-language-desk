@@ -1,113 +1,111 @@
 # Deploying plain-language-desk to Amazon Bedrock AgentCore Runtime
 
-The same image that ships to GHCR runs on AgentCore unchanged: it listens on
-8080, answers the runtime's `/ping` probe, and speaks plain JSON over HTTP.
-Verified end to end in eu-west-2 on 2026-11-02 (see the smoke suite below).
+The same arm64 image runs on AgentCore Runtime. AgentCore forwards one path
+per runtime, so this kit creates two runtimes: one for `/score` and one for
+`/improve`. Each runtime uses port 8080 and answers `/ping`.
 
 ## Deploy
 
-`MODE=test` (default) names everything under `plain_language_desk_test` and is
-what `teardown.sh` deletes freely. `MODE=prod` names it under
-`plain_language_desk`, tags `env=prod`, and is meant to stay up — `teardown.sh`
-refuses prod-named resources unless `FORCE=1`.
+Set `MODE=test` (default) or `MODE=prod`. Test names use the
+`plain_language_desk_test` base. Production names use `plain_language_desk`.
+`teardown.sh` refuses production resources unless `FORCE=1`.
 
 ```sh
-export MODE=prod                            # or test (default)
-export ACCOUNT_ID=123456789012 REGION=eu-west-2   # your account, an AgentCore region
-export IMAGE_URI=$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com/plain-language-desk:<tag>   # arm64
-export CREATE_ROLE=1 CREATE_ECR=1           # role + ECR repo created if absent
-# inference backend (optional — omit for deterministic /score only):
+export MODE=prod
+export ACCOUNT_ID=123456789012 REGION=eu-west-2
+export IMAGE_URI=$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com/plain-language-desk:<digest-or-tag>
+export CREATE_ROLE=1 CREATE_ECR=1
+export AGENTCORE_AUTH_MODE=iam
 export INFERENCE_BASE_URL=https://bedrock-runtime.eu-west-2.amazonaws.com/openai/v1
 export INFERENCE_MODEL=openai.gpt-oss-20b-1:0
-export INFERENCE_API_KEY=<bedrock api key>
+export INFERENCE_API_KEY='<short-term-bedrock-key>'
 export INFERENCE_EXTRA_JSON='{"reasoning_effort":"low"}'
-export AUTH_TOKEN='<random-256-bit-hex>'   # strongly recommended for any
-                                           # internet-reachable deploy (THREAT-MODEL TB3-1)
-./deploy.sh        # prints PLD_SCORE_RUNTIME / PLD_IMPROVE_RUNTIME ids
+./deploy.sh
 ```
 
-## Test (the demonstrable proof)
+`deploy.sh` forwards every supported environment setting. It builds each
+create request in a private temporary JSON file (`--cli-input-json`) so
+secrets do not appear in process arguments. The temporary directory is
+removed on exit. It implements `NETWORK_MODE=PUBLIC` only; configure a
+private network mode manually if your policy requires it.
+
+## Authentication modes
+
+The default mode is `AGENTCORE_AUTH_MODE=iam`. AgentCore Runtime's default
+inbound authorizer is AWS IAM: `InvokeAgentRuntime` requires a SigV4-signed
+AWS identity with the `bedrock-agentcore:InvokeAgentRuntime` permission. The
+stock AWS CLI signs that request. In this mode the container sets
+`ALLOW_ANONYMOUS=1` because the AgentCore boundary is the gate; `deploy.sh`
+refuses to combine IAM mode with `AUTH_TOKEN` or `AUTH_TOKENS`. `invoke.sh`
+and `smoke.py` use the CLI and need no application bearer header.
+
+`AGENTCORE_AUTH_MODE=app` is for a runtime reached through a platform
+authorizer or proxy that adds an application `Authorization` header. It
+requires `AUTH_TOKEN` or `AUTH_TOKENS`, forwards the token into the runtime,
+and does not set `ALLOW_ANONYMOUS`. The stock AWS CLI cannot add that header
+in this mode, so use the proxy or header-capable invoke route.
+
+The runtime name base must match `[a-zA-Z][a-zA-Z0-9_]{0,38}`. AgentCore
+forwards every invoke to one configured path, so the kit creates exactly two
+runtimes suffixed `_score` and `_improve`.
+
+## Inference backend notes
+
+- Bedrock OpenAI-compatible endpoint:
+  `https://bedrock-runtime.<region>.amazonaws.com/openai/v1`.
+- Use a short-term key from `aws-bedrock-token-generator`. A long-term key
+  from the console also works when sent as a bearer token. The IAM
+  `ServicePassword` from `create-service-specific-credential` is not the
+  bearer value the OpenAI endpoint accepts.
+- `openai.gpt-oss-20b-1:0` and `openai.gpt-oss-120b-1:0` support the chat
+  completions API in the verified eu-west-2 region. Check current model
+  support before choosing an id.
+- Reasoning models may return a leading reasoning block in `content`. The
+  service strips it before scoring and ignores provider reasoning fields.
+- Keep `INFERENCE_EXTRA_JSON` free of reserved keys (`model`, `messages`,
+  `stream`, `tools`, `tool_choice`, `n`). The service rejects them at startup.
+
+## Test
+
+Against a local container or development server with auth enabled:
 
 ```sh
-# locally, against a running container:
-./smoke.py --local http://localhost:8080
-# through AgentCore (two runtimes: /score and /improve):
-./smoke.py --runtime-score arn:...:runtime/<id-score> \
-           --runtime-improve arn:...:runtime/<id-improve> \
-           --region eu-west-2
+AUTH_TOKEN='<token>' ./smoke.py --local http://localhost:8080 --auth-token '<token>'
 ```
 
-Every test prints PASS/FAIL with observed values; the JSON report is the artifact.
+`smoke.py` sends the bearer token for local checks and reads the bar from the
+response instead of hardcoding 80. `invoke.sh` takes a runtime ARN, region,
+and JSON payload. Against an IAM-mode AgentCore runtime, use the normal AWS
+CLI credentials:
 
-## Lessons learned (2026-11-02, eu-west-2, a single AWS account)
+```sh
+./smoke.py --runtime-score "$PLD_SCORE_RUNTIME" --runtime-improve "$PLD_IMPROVE_RUNTIME" --region eu-west-2
+```
 
-1. **AgentCore Runtime is arm64-only** (at least eu-west-2). The release image
-   must be multi-arch; the publish workflow now builds
-   `linux/amd64,linux/arm64`. An amd64-only image fails `create-agent-runtime`
-   with `Architecture incompatible … Supported platforms: [arm64]`.
-2. **One route per runtime.** An AgentCore HTTP runtime forwards every invoke
-   to the single configured `path`, so `/score` and `/improve` need one
-   runtime each (deploy.sh creates both).
-3. **`--cli-binary-format raw-in-base64-out` is required** when invoking with
-   the AWS CLI. With the default blob format the JSON payload arrives mangled
-   and the service answers 400 (FastAPI malformed-JSON, visible in runtime logs
-   as `POST /score 400` while `/ping` stays 200).
-4. **Runtime names are `[a-zA-Z][a-zA-Z0-9_]{0,47}`** — no hyphens. Session
-   ids must be ≥ 32 characters.
-5. **The runtime role needs only ECR read + CloudWatch logs writes**
-   (iam-permissions.json). Nothing else. AgentCore auto-creates a log group
-   named `/aws/bedrock-agentcore/runtimes/<id>-DEFAULT` that outlives the
-   runtime — teardown.sh removes it.
-6. **Bedrock as the inference backend.** The service speaks one wire protocol
-   (OpenAI chat-completions), and Bedrock serves one natively:
-   `INFERENCE_BASE_URL=https://bedrock-runtime.<region>.amazonaws.com/openai/v1`.
-   Auth is a **Bedrock API key** sent as a bearer token. The endpoint checks the
-   key's format before it checks permissions, so the wrong kind of secret fails
-   with `Invalid API Key format: Must start with pre-defined prefix`, not a 403.
-   Read that message as "wrong kind of key", never as "wrong permissions".
+## Teardown
 
-   Works (verified 2026-12-12, eu-west-2): a **short-term** key from the token
-   generator — `pip install aws-bedrock-token-generator`, then
-   `provide_token(region="eu-west-2")` under the same IAM principal. It returns
-   a 460-character JWT, valid up to 12 hours, and the OpenAI endpoint accepts it.
+```sh
+MODE=test REGION=eu-west-2 ./teardown.sh
+```
 
-   Does NOT work: the `ServicePassword` from
-   `aws iam create-service-specific-credential`. A long-term key is that
-   response's `ServiceApiKeyValue` field, and AWS CLI 2.43 does not return it —
-   it comes back as `None`, leaving a 4-character bearer that fails format
-   validation. For a long-lived key, use the console's **Long-term API keys**
-   page and delete the key after the test.
-7. **Model choice on bedrock-runtime (eu-west-2, 2026-11-02):** models must
-   support the Chat Completions API on that endpoint. `openai.gpt-oss-20b-1:0`
-   and `openai.gpt-oss-120b-1:0` do; `amazon.nova-micro-v1:0` /
-   `nova-lite` / `nova-pro` return *model doesn't exist or doesn't support
-   this API*; `eu.`-prefixed inference-profile ids are rejected. Check
-   [Models at a glance](https://docs.aws.amazon.com/bedrock/latest/userguide/model-cards.html)
-   before picking.
-8. **Reasoning models leak their thinking into `content`** (gpt-oss on
-   Bedrock returns `<reasoning>…</reasoning>` + the answer in one string).
-   The service strips reasoning blocks before scoring, so the analysis
-   channel is never graded as prose — and `INFERENCE_EXTRA_JSON='{"reasoning_effort":"low"}'`
-   trims the token spend.
-9. **Cost:** gpt-oss-20b on short prose costs fractions of a cent per improve
-   round; an idle runtime with no active sessions bills nothing. Delete the
-   runtime when done (`teardown.sh`).
-10. **Deleting by bare runtime name returns a misleading `AccessDenied`.**
-   `DeleteAgentRuntime` wants the FULL id (`name-XXXXXXXXXX`). CloudTrail
-   showed the same user getting AccessDenied for bare names and success for
-   full ids — across BOTH CLI versions (v2 succeeded with full ids three
-   times; an early "v1 works, v2 is denied" read was confounded by which
-   identifier each call carried). `teardown.sh` resolves name-prefix matches
-   to full ids via `list-agent-runtimes` before deleting.
+Teardown matches exactly `<NAME_BASE>_score` and `<NAME_BASE>_improve`
+(including their runtime id suffix). It does not use broad prefix or
+substring matches. It waits for runtime deletion, removes the exact log
+group names, and runs a second log-group pass for groups that a draining
+runtime recreates. Set `CREATE_ROLE=1` to also remove the deploy-created
+role policy and role.
 
-11. **`update-agent-runtime` resets whatever you omit.** The call rejects a bare
-    `--environment-variables` and requires artifact and role; supply those plus
-    network configuration but forget `--protocol-configuration` and the runtime
-    silently loses its invocation path, so every request — `/score` included —
-    stops matching. It reads at first as "the new image broke". Always pass
-    artifact, role, network and protocol together, then re-run the smoke to prove
-    the path came back.
+## Lessons recorded
 
-    After `teardown.sh`, re-check the log groups: both reported deleted and then
-    still existed with zero stored bytes, because the draining runtime recreated
-    them. A second delete pass leaves the account clean.
+- AgentCore Runtime in eu-west-2 is arm64-only. The image is multi-arch and
+  each architecture is proved natively before publish.
+- An AgentCore HTTP runtime forwards all invokes to one path. Two runtimes
+  are required for `/score` and `/improve`.
+- The AWS CLI needs `--cli-binary-format raw-in-base64-out` for payloads.
+- Runtime names cannot contain hyphens and must be at most 48 characters.
+  Session ids must be at least 32 characters.
+- Updating a runtime resets fields omitted from the update call. Pass the
+  artifact, role, network configuration, protocol configuration, and
+  environment together, then rerun the smoke test.
+- Deleting a runtime requires its full id. The teardown script resolves
+  exact names to full ids before deleting and checks the resulting list.

@@ -35,7 +35,8 @@ emails, documentation, UI text, announcements, policies, explanations.
 **Exempt — machine-necessary formatting.** YAML, JSON, code blocks, front
 matter, tables, and links keep their required shapes; the scorer strips all
 of these and scores only prose. A document that strips to fewer than 50 words
-of prose is exempt from scoring.
+of prose is exempt from scoring. The threshold is `exempt_below_words` in
+`ruleset.json`.
 
 **Out of mechanical scope (judgment, carried by the rewrite prompts):**
 
@@ -63,9 +64,11 @@ them only by a deliberate edit, noted here and versioned with the bundle.
 ## Scoring
 
 Starts at 100 and subtracts each finding's deduction, floor 0, cap 30 per
-rule class. Bands: 90 or more green, 80–89 passes, 65–79 concerns, below 65
-fails. **The bar is 80** (`ruleset.json` → `bar`; the `BAR` environment
-variable overrides it).
+rule class. **The bar is 80** (`ruleset.json` → `bar`; `BAR` or a request can
+override it from 1 through 100). `passed` is true when the score meets the
+effective bar. Band labels are relative to the bar: `green` at or above
+`min(100, max(90, bar))`, `pass` at or above the bar, `below_bar` below the
+bar, and `exempt` when the document is exempt.
 
 ## The rewrite prompts
 

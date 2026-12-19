@@ -26,6 +26,19 @@ if docker run --rm --entrypoint /bin/sh "$IMAGE" -c 'echo pwned' 2>/dev/null; th
 fi
 echo "PASS  no shell: exec refused"
 
+# Proof 1b — the runtime process is actually non-root. A root image fails.
+image_user="$(docker inspect --format '{{.Config.User}}' "$IMAGE")"
+if [ -z "$image_user" ] || [ "$image_user" = "0" ] || [ "$image_user" = "root" ] || [ "${image_user%%:*}" = "0" ]; then
+  echo "::error::the runtime image does not declare a non-root user (Config.User='$image_user')"
+  exit 1
+fi
+uid="$(docker run --rm --entrypoint /usr/bin/python3 "$IMAGE" -c 'import os; print(os.getuid())' 2>/dev/null || true)"
+if [ -z "$uid" ] || [ "$uid" = "0" ]; then
+  echo "::error::the runtime process runs as root or uid could not be read (uid='$uid')"
+  exit 1
+fi
+echo "PASS  non-root runtime: uid=$uid (image user $image_user)"
+
 wait_for() {  # port, path
   for _ in $(seq 1 "$WAIT_SECONDS"); do
     if curl -fsS "http://localhost:$1$2" >/dev/null 2>&1; then return 0; fi
@@ -38,11 +51,20 @@ wait_for() {  # port, path
 
 # Proof 2 — the posture the manifest asks for, with a live scoring round-trip.
 CID=$(docker run -d --rm --read-only --tmpfs /tmp --cap-drop ALL \
-  --security-opt no-new-privileges -p "$PORT:$PORT" "$IMAGE")
+  --security-opt no-new-privileges -e AUTH_TOKEN=proof-token \
+  -p "$PORT:$PORT" "$IMAGE")
 wait_for "$PORT" /ping
 curl -fsS "http://localhost:$PORT/healthz" >/dev/null
+unauth="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "http://localhost:$PORT/score" \
+  -H 'Content-Type: application/json' -d '{"text":"Short active sentence. You can read it in one pass."}')"
+if [ "$unauth" != "401" ]; then
+  echo "::error::unauthenticated /score returned $unauth, expected 401"
+  docker logs "$CID" 2>&1 | tail -20 || true
+  exit 1
+fi
 curl -fsS -X POST "http://localhost:$PORT/score" \
   -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer proof-token' \
   -d '{"text":"Short active sentence. You can read it in one pass."}' | grep -q '"band"'
 echo "PASS  hardened runtime: non-root, read-only root, caps dropped, /score round-trip"
 docker rm -f "$CID" >/dev/null

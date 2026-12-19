@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plain-Language Desk</title>
+<style>
+  :root { color-scheme: light; --ink:#17202a; --muted:#4b5563; --line:#c7cdd4; --bg:#f6f7f9; --card:#ffffff; --accent:#0b5cad; --accent-ink:#ffffff; --ok:#0b6b3a; --warn:#8a4b08; --bad:#a11d1d; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--ink); line-height:1.45; }
+  .wrap { max-width: 1320px; margin:0 auto; padding:1rem; }
+  header { display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; justify-content:space-between; margin-bottom:1rem; }
+  h1 { font-size:1.45rem; margin:0; }
+  h2 { font-size:1.1rem; margin:0 0 .5rem; }
+  h3 { font-size:.95rem; margin:.75rem 0 .35rem; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:1rem; margin-bottom:1rem; }
+  .grid { display:grid; gap:1rem; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  label, legend { font-weight:600; display:block; margin-bottom:.25rem; }
+  input, select, textarea, button { font:inherit; }
+  input[type=text], input[type=password], input[type=number], select, textarea { width:100%; border:1px solid #6b7280; border-radius:5px; padding:.45rem .55rem; background:#fff; color:var(--ink); }
+  textarea { min-height:7rem; resize:vertical; }
+  #document { min-height:16rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:.9rem; }
+  .row { display:flex; flex-wrap:wrap; gap:.65rem; align-items:end; }
+  .row > * { flex:1 1 180px; }
+  .actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.75rem; }
+  button { border:1px solid #4b5563; border-radius:5px; padding:.5rem .85rem; cursor:pointer; background:#fff; color:var(--ink); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:600; }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  :focus-visible { outline:3px solid #b45309; outline-offset:2px; }
+  .muted { color:var(--muted); font-size:.88rem; }
+  .metrics { display:grid; gap:.75rem; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin:.5rem 0 .75rem; }
+  .metric { border:1px solid var(--line); border-radius:6px; padding:.65rem; background:#fbfcfd; }
+  .metric .value { font-size:1.4rem; font-weight:700; }
+  .badge { display:inline-block; padding:.1rem .5rem; border-radius:999px; border:1px solid currentColor; font-size:.82rem; font-weight:600; }
+  .good { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  pre, .source { white-space:pre-wrap; word-break:break-word; background:#fbfcfd; border:1px solid var(--line); border-radius:6px; padding:.75rem; overflow:auto; max-height:28rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:.88rem; }
+  mark { padding:0 .1rem; border-radius:2px; background:#fde68a; color:#111827; }
+  mark.high { background:#fca5a5; }
+  .finding-list { list-style:none; padding:0; margin:0; }
+  .finding-list li { border-top:1px solid var(--line); padding:.65rem 0; }
+  .finding-list li:first-child { border-top:0; }
+  .finding-head { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+  .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:.85rem; }
+  .two { display:grid; gap:1rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .status { min-height:1.5rem; margin:.5rem 0; }
+  .hidden { display:none; }
+  details summary { cursor:pointer; font-weight:600; }
+  .draft-banner { border-left:4px solid var(--warn); background:#fff7ed; padding:.6rem .75rem; margin:.5rem 0; }
+  .scroll { overflow:auto; }
+  table { border-collapse:collapse; width:100%; font-size:.88rem; }
+  th, td { border:1px solid var(--line); padding:.35rem .5rem; text-align:left; vertical-align:top; }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior:auto !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Plain-Language Desk</h1>
+      <div class="muted">Score prose and review a draft rewrite. Nothing is published automatically.</div>
+    </div>
+    <details class="panel" style="margin:0;min-width:240px">
+      <summary>Access token</summary>
+      <label for="token">Bearer token (kept only for this browser session)</label>
+      <input id="token" type="password" autocomplete="off" aria-describedby="token-help">
+      <div id="token-help" class="muted">Needed when the desk requires authentication.</div>
+    </details>
+  </header>
+
+  <main>
+    <section class="panel" aria-labelledby="input-heading">
+      <h2 id="input-heading">Document</h2>
+      <div class="row">
+        <div>
+          <label for="file">Open a Markdown or text file</label>
+          <input id="file" type="file" accept=".md,.markdown,.txt,text/plain,text/markdown">
+        </div>
+        <div>
+          <label for="ruleset">Ruleset</label>
+          <select id="ruleset"><option value="">Loading rulesets…</option></select>
+        </div>
+        <div>
+          <label for="bar">Bar (1–100)</label>
+          <input id="bar" type="number" min="1" max="100" step="1">
+        </div>
+      </div>
+      <label for="document">Text to review</label>
+      <textarea id="document" spellcheck="false" placeholder="Paste prose here, or open a file above."></textarea>
+      <div class="grid" style="margin-top:.75rem">
+        <div>
+          <label for="mode">Rewrite mode</label>
+          <select id="mode">
+            <option value="minimal">Minimal — fix named findings only</option>
+            <option value="full" selected>Full — rewrite for style</option>
+          </select>
+        </div>
+        <div>
+          <label for="document-type">Document profile</label>
+          <select id="document-type">
+            <option value="general">General</option>
+            <option value="procedure">Procedure</option>
+            <option value="policy">Policy</option>
+            <option value="ui_copy">UI copy</option>
+            <option value="email">Email</option>
+          </select>
+        </div>
+        <div>
+          <label for="audience">Audience (optional, 500 characters max)</label>
+          <input id="audience" type="text" maxlength="500" placeholder="e.g. ship engineers">
+        </div>
+      </div>
+      <details style="margin-top:.75rem">
+        <summary>Glossary, protected terms, and request options</summary>
+        <div class="grid" style="margin-top:.5rem">
+          <div>
+            <label for="protected-terms">Protected terms (one per line)</label>
+            <textarea id="protected-terms" placeholder="ProductName&#10;ISO 24495"></textarea>
+          </div>
+          <div>
+            <label for="glossary">Glossary (term: definition per line)</label>
+            <textarea id="glossary" placeholder="SLO: service level objective"></textarea>
+          </div>
+          <div>
+            <label for="max-rounds">Max rounds (1–5, blank uses server default)</label>
+            <input id="max-rounds" type="number" min="1" max="5" step="1">
+            <label for="language-override" style="font-weight:400;margin-top:.5rem">
+              <input id="language-override" type="checkbox" style="width:auto"> Override language mismatch
+            </label>
+          </div>
+        </div>
+      </details>
+      <div class="actions">
+        <button id="score-btn" class="primary" type="button">Score</button>
+        <button id="improve-btn" type="button">Improve</button>
+        <button id="cancel-btn" type="button" disabled>Cancel</button>
+        <button id="clear-btn" type="button">Clear</button>
+      </div>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <details class="muted">
+        <summary>Conformance limits</summary>
+        <p id="conformance-note">Select a ruleset to see what the mechanical score does and does not check.</p>
+      </details>
+    </section>
+
+    <section id="results" class="hidden" aria-labelledby="results-heading">
+      <div class="panel">
+        <h2 id="results-heading">Result</h2>
+        <div class="metrics">
+          <div class="metric"><div class="muted">Score</div><div class="value" id="m-score">—</div></div>
+          <div class="metric"><div class="muted">Bar</div><div class="value" id="m-bar">—</div></div>
+          <div class="metric"><div class="muted">Outcome</div><div class="value" id="m-outcome">—</div></div>
+          <div class="metric"><div class="muted">Verification</div><div class="value" id="m-preserved" style="font-size:1rem">—</div></div>
+        </div>
+        <div id="conformance-box" class="muted"></div>
+        <div id="draft-banner" class="draft-banner hidden">
+          <strong id="draft-label">Draft — review required.</strong>
+          <div id="draft-reason" class="muted"></div>
+        </div>
+        <div id="warnings" class="status" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Findings</h2>
+        <div class="two">
+          <div>
+            <h3>Source with findings highlighted</h3>
+            <div id="highlighted" class="source" aria-label="Document with findings highlighted"></div>
+          </div>
+          <div>
+            <h3>Findings list</h3>
+            <ul id="finding-list" class="finding-list"></ul>
+          </div>
+        </div>
+        <details>
+          <summary>Regions excluded from scoring</summary>
+          <ul id="excluded-list"></ul>
+        </details>
+      </div>
+
+      <div id="rewrite-panel" class="panel hidden">
+        <div class="actions" style="justify-content:space-between;align-items:center">
+          <h2 style="margin:0">Review the draft</h2>
+          <div class="actions" style="margin:0">
+            <button id="accept-btn" type="button">Accept draft</button>
+            <button id="copy-btn" type="button">Copy draft</button>
+            <button id="download-btn" type="button">Download .md</button>
+          </div>
+        </div>
+        <label for="review-confirm" style="display:flex;align-items:center;gap:.5rem;margin-top:.5rem">
+          <input id="review-confirm" type="checkbox" style="width:auto" disabled>
+          <span>I compared the original and the draft and confirm that the meaning is unchanged.</span>
+        </label>
+        <div class="two" style="margin-top:.75rem">
+          <div><h3>Original</h3><pre id="original-text" tabindex="0"></pre></div>
+          <div><h3>Draft</h3><pre id="draft-text" tabindex="0"></pre></div>
+        </div>
+        <h3>Preservation check</h3>
+        <div id="preservation-summary" class="muted"></div>
+        <ul id="preservation-list" class="finding-list"></ul>
+        <h3>Round history</h3>
+        <div class="scroll"><table>
+          <thead><tr><th scope="col">Round</th><th scope="col">Outcome</th><th scope="col">Score</th><th scope="col">Reason</th></tr></thead>
+          <tbody id="round-body"></tbody>
+        </table></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  let abortController = null;
+  let currentDraft = "";
+  let accepted = false;
+
+  $("token").value = sessionStorage.getItem("pld_token") || "";
+  $("token").addEventListener("input", (e) => {
+    if (e.target.value) sessionStorage.setItem("pld_token", e.target.value);
+    else sessionStorage.removeItem("pld_token");
+  });
+
+  function status(message, isError) {
+    const el = $("status");
+    el.textContent = message || "";
+    el.className = "status " + (isError ? "bad" : "");
+  }
+  function apiHeaders() {
+    const headers = {"Content-Type": "application/json"};
+    const token = $("token").value.trim();
+    if (token) headers["Authorization"] = "Bearer " + token;
+    return headers;
+  }
+  async function api(path, options) {
+    const response = await fetch(path, Object.assign({headers: apiHeaders()}, options || {}));
+    let body = null;
+    try { body = await response.json(); } catch (err) { body = null; }
+    if (!response.ok) {
+      const message = body && body.error ? body.error.message + " (" + body.error.code + ")" : "Request failed with HTTP " + response.status;
+      throw new Error(message);
+    }
+    return body;
+  }
+  function text(el, value) { el.textContent = value == null ? "" : String(value); }
+  function clearNode(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+
+  async function loadRulesets() {
+    try {
+      const data = await api("/v1/rulesets");
+      const select = $("ruleset");
+      clearNode(select);
+      const first = document.createElement("option");
+      first.value = "";
+      first.textContent = "Server default" + (data.default ? " (" + data.default + ")" : "");
+      select.appendChild(first);
+      (data.rulesets || []).forEach((rs) => {
+        const option = document.createElement("option");
+        option.value = rs.id;
+        option.textContent = rs.id + " @" + rs.version + " — " + rs.language + " — bar " + rs.base_bar;
+        option.dataset.conformance = JSON.stringify(rs.conformance_scope || {});
+        select.appendChild(option);
+      });
+      updateConformance();
+    } catch (err) {
+      const select = $("ruleset");
+      clearNode(select);
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "Server default";
+      select.appendChild(option);
+      $("conformance-note").textContent = "Rulesets could not be loaded: " + err.message;
+    }
+  }
+  function updateConformance() {
+    const select = $("ruleset");
+    const option = select.options[select.selectedIndex];
+    const note = $("conformance-note");
+    let scope = null;
+    if (option && option.dataset && option.dataset.conformance) {
+      try { scope = JSON.parse(option.dataset.conformance); } catch (e) { scope = null; }
+    }
+    if (!scope) { note.textContent = "The score applies to the selected ruleset's mechanical rules only. It is not certification."; return; }
+    note.textContent = (scope.standard || "") + (scope.edition ? " (" + scope.edition + ")" : "") + ". Limits: " + (scope.limits || "") + " Excluded: " + ((scope.excluded || []).join(" "));
+  }
+  $("ruleset").addEventListener("change", updateConformance);
+
+  function readList(value) {
+    return value.split(/[\n,]/).map((item) => item.trim()).filter(Boolean);
+  }
+  function readGlossary(value) {
+    const out = {};
+    value.split(/\n/).forEach((line) => {
+      const index = line.indexOf(":");
+      if (index > 0) {
+        const term = line.slice(0, index).trim();
+        const def = line.slice(index + 1).trim();
+        if (term && def) out[term] = def;
+      }
+    });
+    return out;
+  }
+  function payload(includeImprove) {
+    const body = {text: $("document").value};
+    if ($("ruleset").value) body.ruleset = $("ruleset").value;
+    if ($("bar").value !== "") body.bar = Number($("bar").value);
+    if ($("language-override").checked) body.language_override = true;
+    if (includeImprove) {
+      body.mode = $("mode").value;
+      body.audience = $("audience").value;
+      body.document_type = $("document-type").value;
+      const terms = readList($("protected-terms").value);
+      if (terms.length) body.protected_terms = terms;
+      const glossary = readGlossary($("glossary").value);
+      if (Object.keys(glossary).length) body.glossary = glossary;
+      if ($("max-rounds").value !== "") body.max_rounds = Number($("max-rounds").value);
+    }
+    return body;
+  }
+  function setBusy(busy) {
+    ["score-btn", "improve-btn", "clear-btn", "file"].forEach((id) => { if ($(id)) $(id).disabled = busy; });
+    if (busy) {
+      ["accept-btn", "copy-btn", "download-btn", "review-confirm"].forEach((id) => { if ($(id)) $(id).disabled = true; });
+    } else {
+      $("review-confirm").disabled = $("rewrite-panel").classList.contains("hidden");
+      syncActionButtons();
+    }
+    $("cancel-btn").disabled = !busy;
+  }
+  function reviewConfirmed() {
+    return !$("rewrite-panel").classList.contains("hidden") && $("review-confirm").checked && Boolean(currentDraft);
+  }
+  function syncActionButtons() {
+    const ready = reviewConfirmed();
+    ["accept-btn", "copy-btn", "download-btn"].forEach((id) => { if ($(id)) $(id).disabled = !ready; });
+  }
+  async function run(path, includeImprove) {
+    if (abortController) abortController.abort();
+    abortController = new AbortController();
+    setBusy(true);
+    status(includeImprove ? "Scoring and rewriting…" : "Scoring…", false);
+    try {
+      const data = await api(path, {method: "POST", body: JSON.stringify(payload(includeImprove)), signal: abortController.signal});
+      render(data, includeImprove);
+      status(includeImprove ? (data.complete ? "Rewrite complete." : "Partial rewrite returned with a warning.") : "Score complete.", false);
+    } catch (err) {
+      if (err.name === "AbortError") status("Request cancelled.", false);
+      else status(err.message, true);
+    } finally {
+      abortController = null;
+      setBusy(false);
+    }
+  }
+
+  function renderSegments(textValue, findings) {
+    const container = $("highlighted");
+    clearNode(container);
+    const spans = (findings || []).filter((f) => Number.isInteger(f.start) && Number.isInteger(f.end) && f.end > f.start)
+      .map((f) => ({start: f.start, end: f.end, rule: f.rule, title: f.title, severity: f.severity}));
+    if (!spans.length) { container.textContent = textValue; return; }
+    const bounds = new Set([0, textValue.length]);
+    spans.forEach((s) => { if (s.start >= 0 && s.start <= textValue.length) bounds.add(s.start); if (s.end >= 0 && s.end <= textValue.length) bounds.add(s.end); });
+    const points = Array.from(bounds).sort((a, b) => a - b);
+    for (let i = 0; i < points.length - 1; i++) {
+      const start = points[i], end = points[i + 1];
+      if (end <= start) continue;
+      const active = spans.filter((s) => s.start <= start && s.end >= end);
+      const node = document.createElement(active.length ? "mark" : "span");
+      node.textContent = textValue.slice(start, end);
+      if (active.length) {
+        node.className = active.some((s) => s.severity === "high") ? "high" : "";
+        node.title = active.map((s) => s.rule + ": " + (s.title || "")).join("; ");
+      }
+      container.appendChild(node);
+    }
+  }
+  function render(data, isImprove) {
+    $("results").classList.remove("hidden");
+    const score = data.final_score !== undefined ? data.final_score : data.score;
+    text($("m-score"), score == null ? "Exempt" : score);
+    text($("m-bar"), data.bar == null ? "—" : data.bar);
+    const passed = data.passed;
+    text($("m-outcome"), passed === true ? "Pass" : passed === false ? "Below bar" : "Exempt / not scored");
+    const preservation = data.preservation || null;
+    const pstatus = preservation ? preservation.status : (data.exempt ? "exempt" : "score");
+    text($("m-preserved"), pstatus.replace("_", " "));
+    const scope = data.conformance || null;
+    text($("conformance-box"), scope ? (scope.standard + " — " + scope.limits + " Excluded: " + (scope.excluded || []).join(" ")) : "");
+    const findings = data.findings || data.findings_original || data.findings_remaining || [];
+    renderSegments($("document").value, findings);
+    const list = $("finding-list");
+    clearNode(list);
+    (findings || []).forEach((finding) => {
+      const li = document.createElement("li");
+      const head = document.createElement("div");
+      head.className = "finding-head";
+      const badge = document.createElement("span");
+      badge.className = "badge " + (finding.severity === "high" ? "bad" : finding.severity === "medium" ? "warn" : "muted");
+      badge.textContent = (finding.severity || "info") + " · " + finding.rule + " (-" + finding.deduction + ")";
+      head.appendChild(badge);
+      const loc = document.createElement("span");
+      loc.className = "muted";
+      loc.textContent = "line " + finding.line + ", col " + (finding.column || 1);
+      head.appendChild(loc);
+      li.appendChild(head);
+      const title = document.createElement("div");
+      title.textContent = finding.title || finding.rule;
+      li.appendChild(title);
+      if (finding.message) {
+        const msg = document.createElement("div");
+        msg.textContent = finding.message;
+        li.appendChild(msg);
+      }
+      if (finding.suggestion) {
+        const sug = document.createElement("div");
+        sug.className = "muted";
+        sug.textContent = "Suggestion: " + finding.suggestion;
+        li.appendChild(sug);
+      }
+      list.appendChild(li);
+    });
+    const excluded = $("excluded-list");
+    clearNode(excluded);
+    (data.excluded_regions || []).forEach((region) => {
+      const li = document.createElement("li");
+      li.textContent = (region.reason || region.kind) + " at line " + (region.line || "?") + ", column " + (region.column || 1);
+      excluded.appendChild(li);
+    });
+    const warnBox = $("warnings");
+    clearNode(warnBox);
+    const warnings = data.warnings || [];
+    if (preservation && preservation.warnings) warnings.push.apply(warnings, preservation.warnings);
+    if (warnings.length) {
+      const heading = document.createElement("strong");
+      heading.textContent = "Warnings: ";
+      warnBox.appendChild(heading);
+      const span = document.createElement("span");
+      span.textContent = warnings.join("; ");
+      warnBox.appendChild(span);
+    }
+    const rewritePanel = $("rewrite-panel");
+    if (isImprove) {
+      rewritePanel.classList.remove("hidden");
+      currentDraft = data.text || "";
+      accepted = false;
+      $("review-confirm").checked = false;
+      $("review-confirm").disabled = false;
+      text($("original-text"), $("document").value);
+      text($("draft-text"), currentDraft);
+      const statusValue = preservation ? preservation.status : "unverified";
+      const draftBanner = $("draft-banner");
+      const incomplete = data.complete === false;
+      if (statusValue !== "verified" || incomplete || data.passed !== true) {
+        draftBanner.classList.remove("hidden");
+        let label = "Draft — review required.";
+        if (statusValue === "rejected") label = "Rejected — do not use this draft.";
+        else if (statusValue === "unverified") label = "Unverified draft — the preservation check did not run.";
+        else if (statusValue === "needs_review") label = "Draft — preservation needs review.";
+        else if (incomplete) label = "Partial draft — the request did not complete.";
+        text($("draft-label"), label);
+        text($("draft-reason"), "Review the diff and warnings before accepting or copying.");
+      } else {
+        draftBanner.classList.add("hidden");
+      }
+      const pbox = $("preservation-summary");
+      if (preservation) {
+        text(pbox, "Status: " + preservation.status + ". Checks run: " + (preservation.checks || []).join(", ") + ".");
+        const plist = $("preservation-list");
+        clearNode(plist);
+        (preservation.dropped || []).forEach((item) => {
+          const li = document.createElement("li");
+          li.textContent = "Dropped " + item.category + ": " + item.value + " — " + item.reason;
+          plist.appendChild(li);
+        });
+        (preservation.changed || []).forEach((item) => {
+          const li = document.createElement("li");
+          li.textContent = "Review " + item.category + ": " + item.value + " — " + item.reason;
+          plist.appendChild(li);
+        });
+      } else { text(pbox, "No preservation report returned."); clearNode($("preservation-list")); }
+      const body = $("round-body");
+      clearNode(body);
+      (data.round_trace || []).forEach((round) => {
+        const tr = document.createElement("tr");
+        [round.round, round.outcome, round.score == null ? "—" : round.score, round.reason || ""].forEach((value) => {
+          const td = document.createElement("td");
+          td.textContent = value == null ? "" : String(value);
+          tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+    } else {
+      rewritePanel.classList.add("hidden");
+      currentDraft = "";
+      $("review-confirm").checked = false;
+      $("review-confirm").disabled = true;
+    }
+    syncActionButtons();
+  }
+
+  $("score-btn").addEventListener("click", () => run("/v1/score", false));
+  $("improve-btn").addEventListener("click", () => run("/v1/improve", true));
+  $("cancel-btn").addEventListener("click", () => { if (abortController) abortController.abort(); });
+  $("clear-btn").addEventListener("click", () => {
+    $("document").value = "";
+    $("results").classList.add("hidden");
+    currentDraft = "";
+    $("review-confirm").checked = false;
+    $("review-confirm").disabled = true;
+    syncActionButtons();
+    status("", false);
+  });
+  $("review-confirm").addEventListener("change", syncActionButtons);
+  $("file").addEventListener("change", (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => { $("document").value = String(reader.result || ""); status("Loaded " + file.name + ".", false); };
+    reader.onerror = () => status("The file could not be read.", true);
+    reader.readAsText(file);
+  });
+  $("accept-btn").addEventListener("click", () => {
+    if (!reviewConfirmed()) return;
+    accepted = true;
+    $("document").value = currentDraft;
+    status("Accepted into the editor. Nothing was published.", false);
+    $("draft-banner").classList.add("hidden");
+  });
+  $("copy-btn").addEventListener("click", async () => {
+    if (!reviewConfirmed()) return;
+    try { await navigator.clipboard.writeText(currentDraft); status("Draft copied to the clipboard.", false); }
+    catch (err) { status("Copy failed. Select the draft text and copy it manually.", true); }
+  });
+  $("download-btn").addEventListener("click", () => {
+    if (!reviewConfirmed()) return;
+    const blob = new Blob([currentDraft], {type: "text/markdown;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "plain-language-draft.md";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  });
+  loadRulesets();
+})();
+</script>
+</body>
+</html>

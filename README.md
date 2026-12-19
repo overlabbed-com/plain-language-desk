@@ -1,157 +1,196 @@
 # Plain-Language Desk
 
-Prose in, plain-language prose out. One service scores prose against the FAA
-standard for plain language and returns it rewritten to the bar. You choose
-the engine. Any tool that speaks HTTP or MCP can call it, and it runs anywhere
-a container runs. The image is public on GitHub's container registry, so the
-pull below needs no credentials.
+The desk scores prose against a chosen plain-language ruleset. It returns
+explainable findings and can produce a draft rewrite through an
+OpenAI-compatible model. The rewrite must pass a deterministic preservation
+check before the desk calls it verified.
 
-## Quick start
+The service has a browser desk at `/`, a versioned HTTP API under `/v1`, and
+an MCP surface at `/mcp`. The container runs on Kubernetes and Amazon Bedrock
+AgentCore Runtime.
+
+## What a score means
+
+A score measures the mechanical rules of the active ruleset only. It is not
+certification. Every response includes the ruleset scope and its limits.
+The FAA bundle excludes its advisory judgment rules. The ISO bundle uses
+working proxies, not ISO clauses. The ASD-STE100 bundle does not check the
+licensed dictionary. The German DIN bundle checks mechanical proxies only.
+
+The rewrite loop is monotonic. It never returns a lower score than the best
+draft it has seen. It also gates the draft on facts, numbers, link targets,
+paths, code blocks, tables, front matter, headings, list items, named
+entities, modality, negation, and protected terms. A candidate that fails a
+hard check is rejected. Soft differences such as a renamed heading mark the
+draft as needing review. A draft with `needs_review` or `unverified`
+preservation never reports `passed: true`.
+
+The preservation check is deterministic and heuristic. It catches dropped
+literals, changed modality, and lost structure. It does not prove semantic
+equivalence. A person should review the draft diff before publishing it.
+
+## Quick start with Docker
 
 ```sh
 docker run --rm -p 8080:8080 \
+  -e AUTH_TOKEN=replace-with-a-long-token \
   -e INFERENCE_BASE_URL=https://your-gateway.example/v1 \
   -e INFERENCE_MODEL=your-model \
   -e INFERENCE_API_KEY=$TOKEN \
   ghcr.io/overlabbed-com/plain-language-desk:latest
-
-curl -s localhost:8080/score -H 'Content-Type: application/json' \
-  -d '{"text":"It shall be noted that the aforementioned provisions are required."}'
 ```
 
-`POST /score` grades the text and returns findings with a number. It changes
-nothing. `POST /improve` returns the prose rewritten to the bar:
+Open `http://localhost:8080/` for the browser desk. Paste the token into its
+access-token field. The server refuses anonymous requests unless you set
+`ALLOW_ANONYMOUS=1` or bind to a loopback address.
+
+Score prose with the HTTP API:
 
 ```sh
-curl -s localhost:8080/improve -H 'Content-Type: application/json' \
+curl -s localhost:8080/v1/score \
+  -H "Authorization: Bearer $AUTH_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"It shall be noted that the aforementioned provisions are required to be verified before work starts. The operator checks every step and records the result in the shared folder. The team reviews the record daily and confirms each item before the next shift begins. The lead signs the record and files it for the audit."}'
+```
+
+Ask for a draft rewrite:
+
+```sh
+curl -s localhost:8080/v1/improve \
+  -H "Authorization: Bearer $AUTH_TOKEN" \
+  -H 'Content-Type: application/json' \
   -d '{"text":"…","mode":"full","audience":"ship engineers"}'
 ```
 
-`mode=minimal` fixes the violations the scorer names, and nothing else.
-`mode=full` rewrites for style. Both run the same loop: score, rewrite with
-the findings as feedback, re-score. The loop is monotonic — the response
-carries the best score seen — and stops at the bar, the round cap, or when a
-rewrite stops improving.
+`mode=minimal` keeps every sentence that has no finding unchanged. `mode=full`
+can restyle prose, but both modes pass the same preservation gate. The legacy
+paths `/score` and `/improve` remain aliases of the versioned routes.
+
+## API surfaces
+
+| Route | Purpose |
+|---|---|
+| `POST /v1/score` | Deterministic score with findings, exact source spans, rule metadata, conformance scope, and result hash. |
+| `POST /v1/improve` | Preservation-gated draft rewrite with round trace, preservation report, provenance, and optional idempotency cache. |
+| `POST /v1/score/batch` | Score up to a configured number of documents and return per-document reports plus median and below-bar count. |
+| `GET /v1/rulesets` | List installed rulesets, languages, modes, defaults, integrity status, and conformance scope. |
+| `GET /v1/rulesets/{id}` | Return one ruleset and its rule catalog. |
+| `GET /healthz`, `GET /ping` | Liveness probes. They stay cheap and open. |
+| `GET /readyz` | Readiness: ruleset, scorer, scratch space, auth configuration, and model configuration. |
+| `GET /metrics` | Prometheus metrics. Requires auth when tokens are configured. |
+| `POST /mcp` | Native MCP tools `score_prose`, `improve_prose`, and `list_rulesets`. |
+
+Errors use one shape for HTTP and MCP:
+
+```json
+{"error": {"code": "validation_error", "message": "text: String should have at least 1 character", "request_id": "req_…"}}
+```
+
+Status codes distinguish invalid input, auth failure, missing ruleset, rate
+limits, upstream failure, unconfigured model, and the overall deadline.
+Unexpected errors return `internal_error` with no internal details.
 
 ## Configuration
 
 | Variable | Meaning | Default |
-|----------|---------|---------|
-| `INFERENCE_BASE_URL` | OpenAI-compatible chat-completions endpoint | none — `/improve` returns 503 without it |
-| `INFERENCE_MODEL` | Model name the endpoint serves | none |
-| `INFERENCE_API_KEY` | Bearer key, if the endpoint wants one | empty |
-| `INFERENCE_EXTRA_JSON` | Raw JSON merged into each request body, for engine-specific kwargs | empty |
-| `INFERENCE_TIMEOUT` / `INFERENCE_MAX_RETRIES` | Per-call timeout and retry count | 120 s / 2 |
-| `RULESET_PATH` | A ruleset bundle directory, or the bare name of a shipped bundle | the shipped FAA bundle |
-| `BAR` | Pass bar | 80 (bundle value) |
-| `MAX_ROUNDS` | Default round cap for `/improve` | 3 (request can set 1–5) |
-| `AUTH_TOKEN` | Set it and every path but `/healthz` needs `Authorization: Bearer <token>` | unset — open |
-| `PORT` | Listen port | 8080 |
-
-## Surfaces
-
-One process serves both. The HTTP API lives at `/score`, `/improve`,
-`/healthz`, and `/ping`. The MCP surface lives at `/mcp` with the tools
-`score_prose` and `improve_prose` — Claude Code, any MCP client, or plain HTTP callers:
-MCP client call it directly. No harness-specific code exists in the service.
-
-The same container deploys to Amazon Bedrock AgentCore Runtime unchanged: it
-listens on port 8080 (`PORT` overrides it), answers `/ping` for the runtime's
-health probe, and speaks plain JSON over HTTP — no cloud software development
-kit anywhere.
+|---|---|---|
+| `AUTH_TOKEN` | Bearer token for API and MCP access. | unset |
+| `AUTH_TOKENS` | Extra comma-separated tokens for rotation. | empty |
+| `ALLOW_ANONYMOUS` | Set `1` to allow an open service explicitly. | unset |
+| `INFERENCE_BASE_URL` | OpenAI-compatible base URL, ending at `/v1`. | unset |
+| `INFERENCE_MODEL` | Model name for rewrites. | unset |
+| `INFERENCE_API_KEY` | Bearer key for the model endpoint, if needed. | empty |
+| `INFERENCE_TIMEOUT` | Per-attempt timeout in seconds. | `120` |
+| `INFERENCE_MAX_RETRIES` | Retries for network, 408, 429, and 5xx errors, from 0 through 5. | `2` |
+| `INFERENCE_MAX_TOKENS` | Optional output token cap. | unset |
+| `INFERENCE_EXTRA_JSON` | Additional JSON body fields. Reserved fields such as `model` and `messages` are rejected. | empty |
+| `ALLOW_INSECURE_INFERENCE` | Set `1` to permit plain HTTP to a non-loopback endpoint. | unset |
+| `MAX_ROUNDS` | Default improve rounds, from 1 through 5. | `3` |
+| `IMPROVE_DEADLINE` | Overall improve deadline in seconds. | `90` |
+| `IMPROVE_CACHE_ENABLED` | Set `1` to enable the bounded in-memory idempotency cache. | unset |
+| `IMPROVE_CACHE_TTL` | Cache time to live in seconds. | `300` |
+| `RULESET_PATH` | Bare bundle name or path to another bundle. | shipped FAA bundle |
+| `BAR` | Effective bar override, from 1 through 100. | bundle value, 80 |
+| `SCORER_TIMEOUT` | Subprocess timeout in seconds. | `60` |
+| `RATE_LIMIT_PER_MINUTE` | Per-caller token bucket, shared across HTTP and MCP. Zero disables it. | `300` |
+| `MAX_CONCURRENT_SCORES` | Max scoring subprocesses. | `8` |
+| `MAX_CONCURRENT_MODEL_CALLS` | Max concurrent model requests. | `8` |
+| `CONCURRENCY_QUEUE_TIMEOUT` | Seconds a request waits for a slot before 429. | `5` |
+| `MAX_SINGLE_PASS_CHARS` | Documents above this size use block-aligned chunk rewriting. | `12000` |
+| `BATCH_MAX_DOCUMENTS` | Max documents in one batch request. | `50` |
+| `ALLOW_UNSIGNED_BUNDLES` | Set `1` for development bundles without a signed manifest. | unset |
+| `BUNDLE_TRUSTED_KEYS` | Optional path to a trusted public-key file. | shipped keys |
 
 ## Ruleset bundles
 
-The standard is data, not code. A bundle is a directory: `RULESET.md` (the
-standard), `ruleset.json` (identity, bar, version), the two rewrite prompts,
-a `scorer.py` when the standard has its own deterministic rules, and
-`golden/` fixtures with pinned scores that the test suite replays. Every
-response reports `ruleset` (id@version) and the `bar` that scored the text.
-Code blocks, tables, and front matter never cost points: the scorer strips
-machine-necessary formatting before it reads a word.
+Each bundle is a directory with `ruleset.json`, `RULESET.md`, two rewrite
+prompts, a `scorer.py` entrypoint, goldens, and a signed `manifest.json`.
+Load rejects a bundle with bad config, a missing prompt, a scorer version
+mismatch, or a hash/signature mismatch. Development bundles need
+`ALLOW_UNSIGNED_BUNDLES=1`; production bundles verify against
+`trusted_keys.json`.
 
-Three bundles ship inside the package:
+Four bundles ship in the package: `faa-plain-language` (default),
+`iso-24495`, `asd-ste100`, and `din-8581`. A request can choose any installed
+bundle with `ruleset`. Language detection rejects unsupported text and
+reports a mismatch between the document and the selected bundle unless the
+caller sets `language_override`.
 
-| Bundle | Standard | Scorer |
-|--------|----------|--------|
-| `faa-plain-language` (default) | FAA Order 1000.36A and the federal plain-language handbook | vendored WPS/1.4 |
-| `iso-24495` | ISO 24495-1:2023 plain language — the four reader outcomes, encoded as mechanical proxies | ISO24495/1.0 |
-| `asd-ste100` | ASD-STE100 Issue 9 — structural rule categories only; the approved-word dictionary is license-restricted and is not reproduced | STE/1.0 |
-| `din-8581` | DIN 8581-1 (2024) Einfache Sprache — the German-language standard; score German prose | DIN8581/1.0 |
+A bundle with fewer prose words than its `exempt_below_words` value returns
+`exempt`. It does not receive a numeric score. Exempt input makes zero model
+calls unless `force=true`.
 
-Select one with `RULESET_PATH=iso-24495` (bare name) or an absolute path to
-any bundle directory — a work-tuned standard is a new bundle, not a fork.
-A bundle without its own scorer scores with the vendored FAA engine.
+## Command-line scoring
 
-## Hardening
+```sh
+plain-language-desk score docs/ --ruleset faa-plain-language --bar 80 --json
+plain-language-desk score README.md --fail-under 80
+```
 
-The container image is the deliverable, so its posture is checked, not
-promised — CI fails the build if any proof fails:
-
-- The runtime image has no shell; `docker run … sh` refuses.
-- It runs as a fixed non-root user with all capabilities dropped and a
-  read-only root filesystem; the health check and a full score call pass
-  under exactly that posture.
-- Every proof runs on **both architectures the image ships to**, amd64 and
-  arm64, each built natively on its own runner. AgentCore Runtime is arm64-only,
-  so proving the amd64 build alone proved an artifact nobody deploys. The four
-  checks live in `scripts/prove-image.sh` and run against any built tag.
-- Both base images are pinned by digest; dependencies install from the
-  package metadata, with no build tools in the final image.
-- Every build ships a software bill of materials, and the scanner fails on
-  critical or high findings.
-- Port and health-check path env-configurable (`PORT`, `/ping` compatible) —
-  the AgentCore Runtime contract, and any kubelet or load balancer probe, out
-  of the box.
-- No secrets live in layers: configuration arrives at runtime by environment,
-  and nothing in the image reads it at build time.
-
-The digest pins age by design: refresh them deliberately — rebuild, scan,
-re-pin — in one commit.
-
-## Provenance
-
-The scorer decides every score; the engine only rewrites. The rules it applies
-live in this repo: `RULESET.md` carries the rule table with its FAA citations
-(FAA Order 1000.36A, the federal plain-language handbook) — that bundle is the
-checkable source of truth for what gets deducted and why, and the goldens
-replay its behavior.
-
-The scorer code is vendored from a private writing-standard tool (WPS/1.4,
-2026-12-11) — vendored under a neutral name, with its private paths and
-identity references genericized at import. It is pinned, not just claimed:
-`tests/test_parity.py` fails if the vendored file's sha256 (`2e21e8ad…`)
-changes, and replays golden fixtures the original generated — the goldens
-prove the genericization touched nothing behavioral.
-
-1.4 exempts capitalised requirement keywords (SHALL, MUST), standards and
-protocol designations (ISO, DIN, POSIX, TTL, GUI), POSIX signal names, and
-verbatim quoted speech. On the three shipped goldens its scores are identical
-to the previous 1.1 copy, so a discriminator fixture pins a text where the two
-versions must disagree: the same paragraph scores 79 under 1.1 and 90 under
-1.4. A revert to the old copy fails that test, not just the hash pin.
-
-The honest limit: the original is a single-machine artifact — nothing public
-lets you diff the original itself. The rules, citations, and goldens are in
-this repo; argue with those.
+The command uses the same scoring engine as the API. It returns non-zero when
+a scored document falls below the threshold. Exempt documents are reported
+separately and do not fail the gate.
 
 ## Development
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
+uv venv .venv --python 3.12
+uv pip install --python .venv/bin/python -e '.[dev]'
 .venv/bin/python -m pytest tests -q
-.venv/bin/python -m plain_language_desk     # serve on :8080
+.venv/bin/python -m plain_language_desk
 ```
+
+The test suite covers the HTTP and MCP contracts, preservation gates,
+ruleset integrity, subprocess isolation, model retries, deadlines, rate
+limits, CLI behavior, deployment manifests, and agent scripts. The project
+locks runtime and development dependencies with hashes.
 
 ## Deploying
 
-Amazon Bedrock AgentCore Runtime is a first-class target:
-[deploy/agentcore/](deploy/agentcore/README.md) ships the deploy/test kit and
-the lessons learned from the live eu-west-2 run.
+The Kubernetes kit includes a Namespace, Deployment, Service, ConfigMap,
+ServiceAccount, Ingress, PodDisruptionBudget, NetworkPolicy, and an example
+Secret. Readiness uses `/readyz`. The Ingress enforces a shared ingress-nginx
+rate limit of 300 requests per minute and 20 connections before traffic
+reaches any service replica. The Deployment requires an auth token Secret and
+a model endpoint in your overlay. Pin the image by digest for production.
 
-`deploy/k8s/` ships a kustomize tree — Deployment, Service, ServiceAccount,
-ConfigMap, and a deny-by-default NetworkPolicy — the standard internal-service
-pattern. `kustomize build deploy/k8s | kubectl apply -f -` after
-setting `INFERENCE_BASE_URL`/`INFERENCE_MODEL` in `configmap.yaml`. CI
-publishes the image to `ghcr.io/overlabbed-com/plain-language-desk` on every
-merge to `main` (pin by digest in production).
+CI signs each architecture digest and the published index with keyless
+cosign, attaches a CycloneDX SBOM attestation, and records GitHub build
+provenance. `scripts/verify-image.sh` checks the signature, provenance, and
+SBOM for a digest. `deploy/k8s/kyverno-verify-image.yaml` is an optional
+Kyverno admission policy for clusters that enforce signatures.
+
+The AgentCore kit uses the AgentCore IAM authorizer by default. The stock AWS
+CLI signs `InvokeAgentRuntime` with SigV4, so no application bearer header is
+needed. The kit also builds the runtime request JSON in a private temporary
+file so secrets stay out of process arguments. See
+[deploy/agentcore/README.md](deploy/agentcore/README.md).
+
+## Provenance
+
+The vendored WPS/1.4 scorer stays byte-identical and hash-pinned as the
+parity reference. All four shipped bundles score through the shared engine,
+which keeps exact source offsets and applies the same parser, exemption,
+banding, and report shape. The FAA rules and goldens match WPS/1.4 on the
+original fixtures. `tests/test_parity.py` fails if the vendored reference
+changes or loses its exemptions.

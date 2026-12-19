@@ -2,48 +2,51 @@
 
 ## Reporting a vulnerability
 
-Please do **not** open a public issue for a security problem.
+Do not open a public issue for a security problem. Use GitHub's private
+vulnerability reporting on this repository (Security tab → Report a
+vulnerability). If that is unavailable, contact the maintainers through the
+org and we will set up a private channel.
 
-Use GitHub's **private vulnerability reporting** on this repository
-(Security tab → Report a vulnerability). If that is not available to you,
-contact the maintainers through the org and we will set up a private channel.
-
-Include: what you found, how you triggered it, the image digest you ran, and
+Include what you found, how you triggered it, the image digest you ran, and
 your assessment of impact. A minimal reproduction is worth more than a long
 essay.
 
 ## Scope
 
-In scope:
+In scope: the service under `src/`, the HTTP and MCP surfaces, the scoring
+and rewrite pipeline, the container build, the CI workflow, the deployment
+kits, and the ruleset integrity mechanism. Out of scope: the inference backend
+you choose; denial of service that your ingress or platform rate limit already
+bounds; and volumetric scanning of a public instance.
 
-- The service (`src/`): the HTTP and MCP surfaces, request handling, the
-  scoring pipeline, and the improve loop.
-- The published container image and its build (`.github/workflows/`,
-  `Dockerfile`, dependency metadata).
-- The deployment kits (`deploy/k8s/`, `deploy/agentcore/`) and the posture
-  they document.
+## Current posture
 
-Out of scope:
+The service keeps no database and no accounts. It writes a temporary file only
+for the scoring subprocess and removes it after each call. Optional improve
+caching is off by default, bounded in memory, keyed by idempotency key, and
+cleared on restart. Submitter prose is sent to the operator-configured model
+endpoint and is never logged or persisted.
 
-- The inference backend you point the service at — its security is the
-  operator's configuration, not this codebase. (What IS in scope: anything
-  this service sends it, or fails to bound, that makes an attack on it easier.)
-- Denial of service by means the operator's platform is responsible for
-  bounding (ingress rate limits, pod limits) — though documented resource
-  envelopes are in scope if they are misleading.
-- Volumetric scanning of a public instance.
+Auth is fail-closed. Without `AUTH_TOKEN` or `AUTH_TOKENS`, non-probe routes
+refuse traffic unless `ALLOW_ANONYMOUS=1` is set or the bind host is loopback.
+Token checks use constant-time comparison. 401 responses include
+`WWW-Authenticate: Bearer`. Multiple tokens support rotation.
 
-## What the service is, so you can assess it
+Scoring subprocesses run with a minimal environment that excludes service
+secrets, in their own session, under CPU, memory, file, and timeout limits.
+The service kills the process group on timeout or cancellation; it caps
+subprocess output, bounds concurrency, rate limits HTTP and MCP callers, and
+enforces an overall improve deadline.
 
-Stateless: no database, no storage, no accounts, no sessions. Prose in, score
-and optionally rewritten prose out. Optional bearer auth (`AUTH_TOKEN`);
-`/healthz` and `/ping` stay open for probes regardless. Every score spawns a
-local subprocess; every improve round calls the operator-configured LLM
-endpoint with operator-configured credentials. Submitter prose is sent to that
-endpoint and is never logged or persisted. The full model — trust boundaries,
-ranked threats, accepted risks — lives in [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md).
+Shipped ruleset bundles carry SHA-256 manifests signed with Ed25519 and are
+verified at load. An unsigned development bundle requires
+`ALLOW_UNSIGNED_BUNDLES=1`, and the response records that the bundle is not
+verified.
 
-## Supported versions
-
-The `main` branch and the latest release tag. Older tags get fixes on a
-best-effort basis only — pin by digest and upgrade.
+The Kubernetes kit enforces shared ingress-nginx request and connection
+limits before traffic reaches any replica. The in-process limits remain
+backstops. The draft panel requires a reviewer to confirm the meaning before
+Accept, Copy, or Download becomes enabled. The machine gate cannot prove
+semantic equivalence, so that judgment stays with the reviewer. Remaining
+operational and external risks are listed in
+[docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
