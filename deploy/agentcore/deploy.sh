@@ -55,6 +55,7 @@ keys = [
     "LOG_LEVEL", "IMPROVE_DEADLINE", "ALLOW_SCORE_ONLY", "ALLOW_INSECURE_INFERENCE",
     "RATE_LIMIT_PER_MINUTE", "MAX_CONCURRENT_SCORES", "MAX_CONCURRENT_MODEL_CALLS",
     "CONCURRENCY_QUEUE_TIMEOUT", "BATCH_MAX_DOCUMENTS", "BUNDLE_TRUSTED_KEYS",
+    "ENABLE_UI",
 ]
 env = {key: os.environ[key] for key in keys if os.environ.get(key) not in (None, "")}
 if os.environ["AGENTCORE_AUTH_MODE"] == "iam":
