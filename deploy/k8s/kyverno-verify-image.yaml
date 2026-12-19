@@ -1,0 +1,27 @@
+# Optional Kyverno ClusterPolicy for clusters that run Kyverno. Apply it once
+# per cluster; it is not part of the app Kustomization because it needs the
+# Kyverno CRDs. It rejects unsigned plain-language-desk images. The CI release
+# job also runs scripts/verify-image.sh to check provenance and the SBOM.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-plain-language-desk-image
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: verify-keyless-signature
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/overlabbed-com/plain-language-desk*"
+          verifyDigest: true
+          attestors:
+            - entries:
+                - keyless:
+                    subject: "https://github.com/overlabbed-com/plain-language-desk/.github/workflows/ci.yml@refs/heads/main"
+                    issuer: "https://token.actions.githubusercontent.com"

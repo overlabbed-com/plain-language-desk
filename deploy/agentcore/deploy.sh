@@ -15,13 +15,31 @@ fi
 
 NETWORK_MODE="${NETWORK_MODE:-PUBLIC}"
 if [ "$NETWORK_MODE" != "PUBLIC" ]; then
-  echo "NETWORK_MODE=$NETWORK_MODE is not implemented by this kit; use PUBLIC with AUTH_TOKEN or configure the runtime network manually" >&2
+  echo "NETWORK_MODE=$NETWORK_MODE is not implemented by this kit; use PUBLIC or configure the runtime network manually" >&2
   exit 1
 fi
-if [ -z "${AUTH_TOKEN:-}" ] && [ -z "${AUTH_TOKENS:-}" ] && [ "${ALLOW_ANONYMOUS:-0}" != "1" ]; then
-  echo "refusing PUBLIC AgentCore runtime without AUTH_TOKEN/AUTH_TOKENS; set AUTH_TOKEN or explicitly set ALLOW_ANONYMOUS=1" >&2
-  exit 1
-fi
+# AgentCore Runtime gates InvokeAgentRuntime with AWS IAM (SigV4) by default.
+# The stock AWS CLI can sign those requests but cannot add an application
+# bearer header. In the default IAM mode the container therefore trusts the
+# AgentCore boundary and the CLI works without an extra header. App mode is for
+# a caller that can add Authorization through a platform authorizer or proxy.
+AUTH_MODE="${AGENTCORE_AUTH_MODE:-iam}"
+case "$AUTH_MODE" in
+  iam)
+    if [ -n "${AUTH_TOKEN:-}" ] || [ -n "${AUTH_TOKENS:-}" ]; then
+      echo "AGENTCORE_AUTH_MODE=iam uses AgentCore IAM authorization; unset AUTH_TOKEN/AUTH_TOKENS or set AGENTCORE_AUTH_MODE=app with a header-capable invoke route" >&2
+      exit 1
+    fi
+    ;;
+  app)
+    if [ -z "${AUTH_TOKEN:-}" ] && [ -z "${AUTH_TOKENS:-}" ]; then
+      echo "AGENTCORE_AUTH_MODE=app requires AUTH_TOKEN or AUTH_TOKENS" >&2
+      exit 1
+    fi
+    ;;
+  *) echo "AGENTCORE_AUTH_MODE must be iam or app" >&2; exit 1 ;;
+esac
+export AGENTCORE_AUTH_MODE="$AUTH_MODE"
 
 ECR_REPO="${IMAGE_URI##*/}"; ECR_REPO="${ECR_REPO%%:*}"
 export NAME_BASE ECR_REPO
@@ -32,13 +50,20 @@ ENV_JSON=$(python3 - <<'PY'
 import json, os
 keys = [
     "INFERENCE_BASE_URL", "INFERENCE_MODEL", "INFERENCE_API_KEY", "INFERENCE_EXTRA_JSON",
-    "INFERENCE_TIMEOUT", "INFERENCE_MAX_RETRIES", "INFERENCE_MAX_TOKENS", "AUTH_TOKEN",
-    "AUTH_TOKENS", "ALLOW_ANONYMOUS", "BAR", "MAX_ROUNDS", "RULESET_PATH", "SCORER_TIMEOUT",
+    "INFERENCE_TIMEOUT", "INFERENCE_MAX_RETRIES", "INFERENCE_MAX_TOKENS",
+    "BAR", "MAX_ROUNDS", "RULESET_PATH", "SCORER_TIMEOUT",
     "LOG_LEVEL", "IMPROVE_DEADLINE", "ALLOW_SCORE_ONLY", "ALLOW_INSECURE_INFERENCE",
     "RATE_LIMIT_PER_MINUTE", "MAX_CONCURRENT_SCORES", "MAX_CONCURRENT_MODEL_CALLS",
     "CONCURRENCY_QUEUE_TIMEOUT", "BATCH_MAX_DOCUMENTS", "BUNDLE_TRUSTED_KEYS",
 ]
-print(json.dumps({key: os.environ[key] for key in keys if os.environ.get(key) not in (None, "")}))
+env = {key: os.environ[key] for key in keys if os.environ.get(key) not in (None, "")}
+if os.environ["AGENTCORE_AUTH_MODE"] == "iam":
+    env["ALLOW_ANONYMOUS"] = "1"
+else:
+    for key in ("AUTH_TOKEN", "AUTH_TOKENS"):
+        if os.environ.get(key):
+            env[key] = os.environ[key]
+print(json.dumps(env))
 PY
 )
 
@@ -96,6 +121,8 @@ payload = {
     "tags": {"project": "plain-language-desk", "env": mode},
     "environmentVariables": json.loads(open(env_file, encoding="utf-8").read()),
 }
+# authorizerConfiguration is omitted: AgentCore Runtime applies AWS_IAM
+# inbound authorization, so InvokeAgentRuntime requires a signed AWS identity.
 open(out, "w", encoding="utf-8").write(json.dumps(payload))
 PY
   chmod 600 "$input_file"

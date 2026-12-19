@@ -24,7 +24,7 @@ jobs:
         run: |
           python -m compileall -q src tests
           bash -n deploy/agentcore/deploy.sh deploy/agentcore/teardown.sh deploy/agentcore/invoke.sh
-          bash -n scripts/prove-image.sh
+          bash -n scripts/prove-image.sh scripts/verify-image.sh
       - name: Run tests
         run: python -m pytest tests -q --cov=plain_language_desk --cov-report=term --cov-fail-under=75
       - name: Verify spec coverage and writing score
@@ -44,6 +44,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
@@ -80,13 +82,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - if: github.ref == 'refs/heads/main'
+        id: push
         name: Push proved amd64 image by immutable tag
         run: |
           IMAGE=ghcr.io/${{ github.repository }}:${{ github.sha }}-amd64
           docker tag plain-language-desk:${{ github.sha }} "$IMAGE"
           docker push "$IMAGE"
           DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE" | sed 's/^[^@]*@//')
-          test -n "$DIGEST"
+          case "$DIGEST" in sha256:*) ;; *) echo "invalid digest: $DIGEST" >&2; exit 1;; esac
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
           echo "$DIGEST" > digest-amd64.txt
           echo "amd64 digest: $DIGEST"
       - if: github.ref == 'refs/heads/main'
@@ -94,6 +98,22 @@ jobs:
         with:
           name: digest-amd64
           path: digest-amd64.txt
+      - if: github.ref == 'refs/heads/main'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      - if: github.ref == 'refs/heads/main'
+        name: Sign amd64 digest and attach SBOM attestation
+        env:
+          IMAGE_REF: ghcr.io/${{ github.repository }}@${{ steps.push.outputs.digest }}
+        run: |
+          test -n "${{ steps.push.outputs.digest }}"
+          cosign sign --yes "$IMAGE_REF"
+          cosign attest --yes --predicate sbom.cdx.json --type cyclonedx "$IMAGE_REF"
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/attest-build-provenance@9d57eef8c06cd9d6b433effeeb7a6a77b3ff94ad
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
 
   image-arm64:
     needs: test
@@ -101,6 +121,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
@@ -137,13 +159,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - if: github.ref == 'refs/heads/main'
+        id: push
         name: Push proved arm64 image by immutable tag
         run: |
           IMAGE=ghcr.io/${{ github.repository }}:${{ github.sha }}-arm64
           docker tag plain-language-desk-arm64:${{ github.sha }} "$IMAGE"
           docker push "$IMAGE"
           DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE" | sed 's/^[^@]*@//')
-          test -n "$DIGEST"
+          case "$DIGEST" in sha256:*) ;; *) echo "invalid digest: $DIGEST" >&2; exit 1;; esac
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
           echo "$DIGEST" > digest-arm64.txt
           echo "arm64 digest: $DIGEST"
       - if: github.ref == 'refs/heads/main'
@@ -151,6 +175,22 @@ jobs:
         with:
           name: digest-arm64
           path: digest-arm64.txt
+      - if: github.ref == 'refs/heads/main'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      - if: github.ref == 'refs/heads/main'
+        name: Sign arm64 digest and attach SBOM attestation
+        env:
+          IMAGE_REF: ghcr.io/${{ github.repository }}@${{ steps.push.outputs.digest }}
+        run: |
+          test -n "${{ steps.push.outputs.digest }}"
+          cosign sign --yes "$IMAGE_REF"
+          cosign attest --yes --predicate sbom-arm64.cdx.json --type cyclonedx "$IMAGE_REF"
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/attest-build-provenance@9d57eef8c06cd9d6b433effeeb7a6a77b3ff94ad
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
 
   publish:
     # Publish an index over the exact digests that were built, proved, scanned,
@@ -161,6 +201,10 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
+    env:
+      REPO: ghcr.io/${{ github.repository }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
@@ -178,10 +222,33 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish multi-arch index from proved digests
+        id: publish
         run: |
           AMD64=$(tr -d '\r\n' < digests/digest-amd64.txt)
           ARM64=$(tr -d '\r\n' < digests/digest-arm64.txt)
           docker buildx imagetools create \
             --tag ghcr.io/${{ github.repository }}:${{ github.sha }} \
             --tag ghcr.io/${{ github.repository }}:latest \
-            "$AMD64" "$ARM64"
+            "$REPO@$AMD64" "$REPO@$ARM64"
+          REF="$REPO:${{ github.sha }}"
+          DIGEST=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$REF")
+          case "$DIGEST" in sha256:*) ;; *) echo "invalid index digest: $DIGEST" >&2; exit 1;; esac
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "index digest: $DIGEST"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      - name: Sign published index and attach provenance attestation
+        env:
+          IMAGE_REF: ghcr.io/${{ github.repository }}@${{ steps.publish.outputs.digest }}
+        run: |
+          test -n "${{ steps.publish.outputs.digest }}"
+          cosign sign --yes "$IMAGE_REF"
+      - uses: actions/attest-build-provenance@9d57eef8c06cd9d6b433effeeb7a6a77b3ff94ad
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.publish.outputs.digest }}
+          push-to-registry: true
+      - name: Verify published index and signed amd64 SBOM
+        run: |
+          bash scripts/verify-image.sh "$REPO@${{ steps.publish.outputs.digest }}"
+          AMD64=$(tr -d '\r\n' < digests/digest-amd64.txt)
+          bash scripts/verify-image.sh --require-sbom "$REPO@$AMD64"

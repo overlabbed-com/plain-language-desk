@@ -15,7 +15,7 @@ export MODE=prod
 export ACCOUNT_ID=123456789012 REGION=eu-west-2
 export IMAGE_URI=$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com/plain-language-desk:<digest-or-tag>
 export CREATE_ROLE=1 CREATE_ECR=1
-export AUTH_TOKEN='<long-random-token>'
+export AGENTCORE_AUTH_MODE=iam
 export INFERENCE_BASE_URL=https://bedrock-runtime.eu-west-2.amazonaws.com/openai/v1
 export INFERENCE_MODEL=openai.gpt-oss-20b-1:0
 export INFERENCE_API_KEY='<short-term-bedrock-key>'
@@ -23,15 +23,27 @@ export INFERENCE_EXTRA_JSON='{"reasoning_effort":"low"}'
 ./deploy.sh
 ```
 
-`deploy.sh` forwards every supported environment setting. It includes
-`AUTH_TOKEN` even when no inference endpoint is configured, so a score-only
-runtime still works. It builds each create request in a private temporary
-JSON file (`--cli-input-json`) so secrets do not appear in process arguments.
-The temporary directory is removed on exit.
+`deploy.sh` forwards every supported environment setting. It builds each
+create request in a private temporary JSON file (`--cli-input-json`) so
+secrets do not appear in process arguments. The temporary directory is
+removed on exit. It implements `NETWORK_MODE=PUBLIC` only; configure a
+private network mode manually if your policy requires it.
 
-A `PUBLIC` runtime without `AUTH_TOKEN`, `AUTH_TOKENS`, or an explicit
-`ALLOW_ANONYMOUS=1` is refused. This kit implements `NETWORK_MODE=PUBLIC`
-only; configure a private network mode manually if your policy requires it.
+## Authentication modes
+
+The default mode is `AGENTCORE_AUTH_MODE=iam`. AgentCore Runtime's default
+inbound authorizer is AWS IAM: `InvokeAgentRuntime` requires a SigV4-signed
+AWS identity with the `bedrock-agentcore:InvokeAgentRuntime` permission. The
+stock AWS CLI signs that request. In this mode the container sets
+`ALLOW_ANONYMOUS=1` because the AgentCore boundary is the gate; `deploy.sh`
+refuses to combine IAM mode with `AUTH_TOKEN` or `AUTH_TOKENS`. `invoke.sh`
+and `smoke.py` use the CLI and need no application bearer header.
+
+`AGENTCORE_AUTH_MODE=app` is for a runtime reached through a platform
+authorizer or proxy that adds an application `Authorization` header. It
+requires `AUTH_TOKEN` or `AUTH_TOKENS`, forwards the token into the runtime,
+and does not set `ALLOW_ANONYMOUS`. The stock AWS CLI cannot add that header
+in this mode, so use the proxy or header-capable invoke route.
 
 The runtime name base must match `[a-zA-Z][a-zA-Z0-9_]{0,38}`. AgentCore
 forwards every invoke to one configured path, so the kit creates exactly two
@@ -63,15 +75,12 @@ AUTH_TOKEN='<token>' ./smoke.py --local http://localhost:8080 --auth-token '<tok
 
 `smoke.py` sends the bearer token for local checks and reads the bar from the
 response instead of hardcoding 80. `invoke.sh` takes a runtime ARN, region,
-and JSON payload.
+and JSON payload. Against an IAM-mode AgentCore runtime, use the normal AWS
+CLI credentials:
 
-**Known AgentCore CLI limit:** `aws bedrock-agentcore invoke-agent-runtime`
-does not expose a custom request-header option. An application-level
-`AUTH_TOKEN` therefore cannot be sent through that CLI path. Use a platform
-authorizer or a header-capable invocation route for auth-enabled AgentCore
-runtimes. The deploy kit still forwards `AUTH_TOKEN` because the service and
-deployment contract require it; do not assume the stock CLI smoke path can
-authenticate with only an app bearer token.
+```sh
+./smoke.py --runtime-score "$PLD_SCORE_RUNTIME" --runtime-improve "$PLD_IMPROVE_RUNTIME" --region eu-west-2
+```
 
 ## Teardown
 

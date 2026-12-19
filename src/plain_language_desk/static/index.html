@@ -186,6 +186,10 @@
             <button id="download-btn" type="button">Download .md</button>
           </div>
         </div>
+        <label for="review-confirm" style="display:flex;align-items:center;gap:.5rem;margin-top:.5rem">
+          <input id="review-confirm" type="checkbox" style="width:auto" disabled>
+          <span>I compared the original and the draft and confirm that the meaning is unchanged.</span>
+        </label>
         <div class="two" style="margin-top:.75rem">
           <div><h3>Original</h3><pre id="original-text" tabindex="0"></pre></div>
           <div><h3>Draft</h3><pre id="draft-text" tabindex="0"></pre></div>
@@ -313,8 +317,21 @@
     return body;
   }
   function setBusy(busy) {
-    ["score-btn", "improve-btn", "clear-btn", "file", "accept-btn", "copy-btn", "download-btn"].forEach((id) => { if ($(id)) $(id).disabled = busy; });
+    ["score-btn", "improve-btn", "clear-btn", "file"].forEach((id) => { if ($(id)) $(id).disabled = busy; });
+    if (busy) {
+      ["accept-btn", "copy-btn", "download-btn", "review-confirm"].forEach((id) => { if ($(id)) $(id).disabled = true; });
+    } else {
+      $("review-confirm").disabled = $("rewrite-panel").classList.contains("hidden");
+      syncActionButtons();
+    }
     $("cancel-btn").disabled = !busy;
+  }
+  function reviewConfirmed() {
+    return !$("rewrite-panel").classList.contains("hidden") && $("review-confirm").checked && Boolean(currentDraft);
+  }
+  function syncActionButtons() {
+    const ready = reviewConfirmed();
+    ["accept-btn", "copy-btn", "download-btn"].forEach((id) => { if ($(id)) $(id).disabled = !ready; });
   }
   async function run(path, includeImprove) {
     if (abortController) abortController.abort();
@@ -425,6 +442,8 @@
       rewritePanel.classList.remove("hidden");
       currentDraft = data.text || "";
       accepted = false;
+      $("review-confirm").checked = false;
+      $("review-confirm").disabled = false;
       text($("original-text"), $("document").value);
       text($("draft-text"), currentDraft);
       const statusValue = preservation ? preservation.status : "unverified";
@@ -471,7 +490,11 @@
       });
     } else {
       rewritePanel.classList.add("hidden");
+      currentDraft = "";
+      $("review-confirm").checked = false;
+      $("review-confirm").disabled = true;
     }
+    syncActionButtons();
   }
 
   $("score-btn").addEventListener("click", () => run("/v1/score", false));
@@ -480,8 +503,13 @@
   $("clear-btn").addEventListener("click", () => {
     $("document").value = "";
     $("results").classList.add("hidden");
+    currentDraft = "";
+    $("review-confirm").checked = false;
+    $("review-confirm").disabled = true;
+    syncActionButtons();
     status("", false);
   });
+  $("review-confirm").addEventListener("change", syncActionButtons);
   $("file").addEventListener("change", (event) => {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
@@ -491,17 +519,19 @@
     reader.readAsText(file);
   });
   $("accept-btn").addEventListener("click", () => {
-    if (!currentDraft) return;
+    if (!reviewConfirmed()) return;
     accepted = true;
     $("document").value = currentDraft;
     status("Accepted into the editor. Nothing was published.", false);
     $("draft-banner").classList.add("hidden");
   });
   $("copy-btn").addEventListener("click", async () => {
+    if (!reviewConfirmed()) return;
     try { await navigator.clipboard.writeText(currentDraft); status("Draft copied to the clipboard.", false); }
     catch (err) { status("Copy failed. Select the draft text and copy it manually.", true); }
   });
   $("download-btn").addEventListener("click", () => {
+    if (!reviewConfirmed()) return;
     const blob = new Blob([currentDraft], {type: "text/markdown;charset=utf-8"});
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

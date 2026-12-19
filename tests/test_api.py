@@ -168,4 +168,7 @@ def test_metrics_and_ui_are_available():
     assert "Plain-Language Desk" in ui.text
     assert "Content-Security-Policy" in ui.headers
     assert 'aria-live="polite"' in ui.text
+    assert 'id="review-confirm"' in ui.text
+    assert "function reviewConfirmed()" in ui.text
+    assert ui.text.count("if (!reviewConfirmed()) return;") >= 3
     assert "http://" not in ui.text.split("<script>")[0]

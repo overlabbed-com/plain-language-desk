@@ -1,0 +1,29 @@
+# Shared ingress quota for all service replicas. The ingress-nginx annotations
+# meter requests and connections before they reach any pod. The controller
+# must be the cluster's shared data plane; per-pod app limits remain a local
+# backstop.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: plain-language-desk
+  namespace: plain-language-desk
+  labels:
+    app.kubernetes.io/name: plain-language-desk
+  annotations:
+    nginx.ingress.kubernetes.io/limit-rpm: "300"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "2"
+    nginx.ingress.kubernetes.io/limit-connections: "20"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "120"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: plain-language-desk
+                port:
+                  name: http

@@ -8,6 +8,9 @@ PASS/FAIL with the observed values, so the output is the proof.
   smoke.py --local http://localhost:8080 [--report out.json]
   smoke.py --runtime-score <arn> --runtime-improve <arn> --region eu-west-2
            [--profile studio-portal] [--report out.json]
+
+Runtime mode uses the stock AWS CLI and its SigV4 identity through AgentCore's
+default IAM authorizer. Local mode accepts --auth-token for app bearer auth.
 """
 import argparse, json, os, subprocess, sys, urllib.request, urllib.error
 

@@ -43,6 +43,10 @@ verified at load. An unsigned development bundle requires
 `ALLOW_UNSIGNED_BUNDLES=1`, and the response records that the bundle is not
 verified.
 
-Known residuals are listed in [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
-They include per-replica in-memory limits, deployment-managed network access,
-and the limits of deterministic preservation checks.
+The Kubernetes kit enforces shared ingress-nginx request and connection
+limits before traffic reaches any replica. The in-process limits remain
+backstops. The draft panel requires a reviewer to confirm the meaning before
+Accept, Copy, or Download becomes enabled. The machine gate cannot prove
+semantic equivalence, so that judgment stays with the reviewer. Remaining
+operational and external risks are listed in
+[docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).

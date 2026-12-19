@@ -168,13 +168,22 @@ locks runtime and development dependencies with hashes.
 ## Deploying
 
 The Kubernetes kit includes a Namespace, Deployment, Service, ConfigMap,
-ServiceAccount, PodDisruptionBudget, NetworkPolicy, and an example Secret.
-Readiness uses `/readyz`. The Deployment requires an auth token Secret and a
-model endpoint in your overlay. Pin the image by digest for production.
+ServiceAccount, Ingress, PodDisruptionBudget, NetworkPolicy, and an example
+Secret. Readiness uses `/readyz`. The Ingress enforces a shared ingress-nginx
+rate limit of 300 requests per minute and 20 connections before traffic
+reaches any service replica. The Deployment requires an auth token Secret and
+a model endpoint in your overlay. Pin the image by digest for production.
 
-The AgentCore kit builds the runtime request JSON in a private temporary file
-so secrets stay out of process arguments. It refuses a public runtime without
-auth unless you explicitly set `ALLOW_ANONYMOUS=1`. See
+CI signs each architecture digest and the published index with keyless
+cosign, attaches a CycloneDX SBOM attestation, and records GitHub build
+provenance. `scripts/verify-image.sh` checks the signature, provenance, and
+SBOM for a digest. `deploy/k8s/kyverno-verify-image.yaml` is an optional
+Kyverno admission policy for clusters that enforce signatures.
+
+The AgentCore kit uses the AgentCore IAM authorizer by default. The stock AWS
+CLI signs `InvokeAgentRuntime` with SigV4, so no application bearer header is
+needed. The kit also builds the runtime request JSON in a private temporary
+file so secrets stay out of process arguments. See
 [deploy/agentcore/README.md](deploy/agentcore/README.md).
 
 ## Provenance
