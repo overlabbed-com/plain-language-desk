@@ -46,6 +46,7 @@ jobs:
       packages: write
       id-token: write
       attestations: write
+      artifact-metadata: write
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
@@ -123,6 +124,7 @@ jobs:
       packages: write
       id-token: write
       attestations: write
+      artifact-metadata: write
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
@@ -203,6 +205,7 @@ jobs:
       packages: write
       id-token: write
       attestations: write
+      artifact-metadata: write
     env:
       REPO: ghcr.io/${{ github.repository }}
     steps:
@@ -248,6 +251,8 @@ jobs:
           subject-digest: ${{ steps.publish.outputs.digest }}
           push-to-registry: true
       - name: Verify published index and signed amd64 SBOM
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           bash scripts/verify-image.sh "$REPO@${{ steps.publish.outputs.digest }}"
           AMD64=$(tr -d '\r\n' < digests/digest-amd64.txt)
