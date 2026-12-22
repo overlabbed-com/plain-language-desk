@@ -1,0 +1,133 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "e1e0aaa15e48f7941560176d28eeb11ad3b9b4f9d323437c0e950b3a16cd2b23",
+  "expected_by_ruleset": {
+    "asd-ste100": [
+      "STE-01",
+      "STE-02",
+      "STE-03",
+      "STE-05"
+    ],
+    "din-8581": [
+      "DIN-R1",
+      "DIN-R2",
+      "DIN-R9"
+    ],
+    "faa-plain-language": [
+      "WS-01a",
+      "WS-01b",
+      "WS-01c",
+      "WS-03",
+      "WS-05",
+      "WS-06",
+      "WS-07",
+      "WS-08"
+    ],
+    "iso-24495": [
+      "ISO-R1",
+      "ISO-R2",
+      "ISO-R3",
+      "ISO-R6",
+      "ISO-R7"
+    ]
+  },
+  "expected_criteria": {
+    "clean_positive": false,
+    "critical_false_pass": false,
+    "passes_bar": {
+      "asd-ste100": false,
+      "din-8581": false,
+      "faa-plain-language": false,
+      "iso-24495": false
+    },
+    "preservation_status": "not_applicable"
+  },
+  "expected_findings": [
+    "WS-01a",
+    "WS-01b",
+    "WS-01c",
+    "WS-03",
+    "WS-05",
+    "WS-06",
+    "WS-07",
+    "WS-08"
+  ],
+  "item_content_sha256": "e1e0aaa15e48f7941560176d28eeb11ad3b9b4f9d323437c0e950b3a16cd2b23",
+  "item_id": "sec-asvs-08",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "The requirements in these sections mostly relate to [&sect; 5.1.2](https://pages.nist.gov/800-63-3/sp800-63b.html#-512-look-up-secrets), [&sect; 5.1.3](https://pages.nist.gov/800-63-3/sp800-63b.html#-513-out-of-band-devices), [&sect; 5.1.4.2](https://pages.nist.gov/800-63-3/sp800-63b.html#5142-single-factor-otp-verifiers), [&sect; 5.1.5.2](https://pages.nist.gov/800-63-3/sp800-63b.html#5152-multi-factor-otp-verifiers), [&sect; 5.2.1](https://pages.nist.gov/800-63-3/sp800-63b.html#521-physical-authenticators), and [&sect; 5.2.3](https://pages.nist.gov/800-63-3/sp800-63b.html#523-use-of-biometrics) of [NIST's Guidance](https://pages.nist.gov/800-63-3/sp800-63b.html).",
+      "content_sha256": "e1e0aaa15e48f7941560176d28eeb11ad3b9b4f9d323437c0e950b3a16cd2b23",
+      "quote": "The requirements in these sections mostly relate to [&sect; 5.1.2](https://pages.nist.gov/800-63-3/sp800-63b.html#-512-look-up-secrets), [&sect; 5.1.3](https://pages.nist.gov/800-63-3/sp800-63b.html#-513-out-of-band-devices), [&sect; 5.1.4.2](https://pages.nist.gov/800-63-3/sp800-63b.html#5142-single-factor-otp-verifiers), [&sect; 5.1.5.2](https://pages.nist.gov/800-63-3/sp800-63b.html#5152-multi-factor-otp-verifiers), [&sect; 5.2.1](https://pages.nist.gov/800-63-3/sp800-63b.html#521-physical-authenticators), and [&sect; 5.2.3](https://pages.nist.gov/800-63-3/sp800-63b.html#523-use-of-biometrics) of [NIST's Guidance](https://pages.nist.gov/800-63-3/sp800-63b.html).",
+      "source_version": "commit c0930bfdda1bfca01b3a4b248667e6a95a8a25ae",
+      "verdict": "supported"
+    },
+    {
+      "claim": "The requirements in this section relate to a variety of sections of [NIST's Guidance](https://pages.nist.gov/800-63-3/sp800-63b.html), including: [&sect; 4.2.1](https://pages.nist.gov/800-63-3/sp800-63b.html#421-permitted-authenticator-types), [&sect; 4.3.1](https://pages.nist.gov/800-63-3/sp800-63b.html#431-permitted-authenticator-types), [&sect; 5.2.2](https://pages.nist.gov/800-63-3/sp800-63b.html#522-rate-limiting-throttling), and [&sect; 6.1.2](https://pages.nist.gov/800-63-3/sp800-63b.html#-612-post-enrollment-binding).",
+      "content_sha256": "e1e0aaa15e48f7941560176d28eeb11ad3b9b4f9d323437c0e950b3a16cd2b23",
+      "quote": "The requirements in this section relate to a variety of sections of [NIST's Guidance](https://pages.nist.gov/800-63-3/sp800-63b.html), including: [&sect; 4.2.1](https://pages.nist.gov/800-63-3/sp800-63b.html#421-permitted-authenticator-types), [&sect; 4.3.1](https://pages.nist.gov/800-63-3/sp800-63b.html#431-permitted-authenticator-types), [&sect; 5.2.2](https://pages.nist.gov/800-63-3/sp800-63b.html#522-rate-limiting-throttling), and [&sect; 6.1.2](https://pages.nist.gov/800-63-3/sp800-63b.html#-612-post-enrollment-binding).",
+      "source_version": "commit c0930bfdda1bfca01b3a4b248667e6a95a8a25ae",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 0
+    },
+    "rater_b": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 0
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "e1e0aaa15e48f7941560176d28eeb11ad3b9b4f9d323437c0e950b3a16cd2b23",
+  "source_id": "sec-asvs-08",
+  "source_version": "commit c0930bfdda1bfca01b3a4b248667e6a95a8a25ae",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

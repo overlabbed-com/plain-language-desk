@@ -33,6 +33,8 @@ from .service import (
     batch_score_request,
     improve_request,
     list_rulesets_response,
+    profile_detail_response,
+    profiles_listing_response,
     readiness,
     ruleset_detail_response,
     score_request,
@@ -206,6 +208,16 @@ def rulesets_endpoint() -> dict[str, Any]:
 @app.get("/v1/rulesets/{bundle_id}")
 def ruleset_detail_endpoint(bundle_id: str) -> dict[str, Any]:
     return ruleset_detail_response(bundle_id)
+
+
+@app.get("/v1/profiles")
+def profiles_endpoint() -> dict[str, Any]:
+    return profiles_listing_response()
+
+
+@app.get("/v1/profiles/{profile_id}")
+def profile_detail_endpoint(profile_id: str) -> dict[str, Any]:
+    return profile_detail_response(profile_id)
 
 
 @app.post("/v1/score")

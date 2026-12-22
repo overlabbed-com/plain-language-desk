@@ -1,0 +1,40 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: plain-language-desk-optional-checks
+  labels:
+    app.kubernetes.io/name: plain-language-desk
+spec:
+  groups:
+    - name: plain-language-desk.optional-checks
+      rules:
+        - alert: PlainLanguageDeskSemanticGuardUnavailable
+          expr: |
+            sum(rate(semantic_guard_status_total{status="unavailable"}[15m]))
+              /
+            clamp_min(sum(rate(semantic_guard_status_total[15m])), 0.000001) > 0.2
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Semantic guard unavailable for more than 20 percent of checks
+            description: Meaning checks are advisory. Investigate endpoint health, config, timeouts, and coverage counters.
+        - alert: PlainLanguageDeskGrammarUnavailable
+          expr: |
+            sum(rate(grammar_check_status_total{status="unavailable"}[15m]))
+              /
+            clamp_min(sum(rate(grammar_check_status_total[15m])), 0.000001) > 0.2
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Grammar pass unavailable for more than 20 percent of checks
+            description: Check the local rule engine or LanguageTool sidecar, version/digest pins, and egress policy.
+        - alert: PlainLanguageDeskSemanticGuardTimeouts
+          expr: sum(rate(semantic_guard_timeouts_total[15m])) > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Semantic guard endpoint timeouts are occurring
+            description: Check endpoint latency and the configured timeout budget inside the improve deadline.

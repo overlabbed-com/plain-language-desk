@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "id": "policy",
+  "version": "1.0.0",
+  "base_ruleset": "faa-plain-language",
+  "description": "Domain profile for policy statements, standards, and governance documents.",
+  "prompt_version": "1.0.0",
+  "audience_presets": {
+    "general": {
+      "version": "1.0.0",
+      "label": "General reader",
+      "text": "Write for a general reader affected by the policy. State what the rule means for them and what action they must take."
+    },
+    "security_executive": {
+      "version": "1.0.0",
+      "label": "Security executive",
+      "text": "Write for an executive who approves the policy. Summarize the risk addressed, obligations, exceptions, and accountability in plain terms."
+    },
+    "incident_responder": {
+      "version": "1.0.0",
+      "label": "Incident responder",
+      "text": "Write for an incident responder who applies the policy during an event. State the required notification, evidence, and approval path."
+    },
+    "technical_operator": {
+      "version": "1.0.0",
+      "label": "Technical operator",
+      "text": "Write for a technical operator who implements the control. Name the required setting, owner, and evidence of compliance."
+    },
+    "policy_reader": {
+      "version": "1.0.0",
+      "label": "Policy reader",
+      "text": "Write for a policy reader who interprets or audits the rule. State scope, requirement, roles, exceptions, and review cadence clearly."
+    }
+  },
+  "approved_terms": [
+    "policy statement",
+    "requirement",
+    "exception",
+    "waiver",
+    "attestation"
+  ],
+  "acronym_allowlist": [
+    "SLA",
+    "SOP"
+  ],
+  "genre_checklist": [
+    "State the requirement and who it applies to.",
+    "Say what the reader must do, and when.",
+    "Name the exception path and who approves it.",
+    "Use 'must' for a requirement and 'should' for a recommendation."
+  ],
+  "prompt_guidance": "Write clear policy prose. State each requirement, its scope, and the responsible role. Use 'must' for mandatory requirements and 'should' for recommendations. Do not invent obligations or change defined terms.",
+  "scoring_overrides": {
+    "reason": "The policy profile keeps the base FAA passive thresholds and tokenizer behavior unchanged; its allowlists cover only policy terminology.",
+    "domain_identifiers": false
+  }
+}

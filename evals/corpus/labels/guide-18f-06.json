@@ -1,0 +1,121 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "e197fda876d542ec36a32c64c025660c50a6d1051d1b4a07aaf9faee37ee58fb",
+  "expected_by_ruleset": {
+    "asd-ste100": [
+      "STE-01",
+      "STE-04",
+      "STE-07"
+    ],
+    "din-8581": [
+      "DIN-R1"
+    ],
+    "faa-plain-language": [
+      "WS-01b",
+      "WS-05",
+      "WS-07",
+      "WS-08"
+    ],
+    "iso-24495": [
+      "ISO-R1",
+      "ISO-R3",
+      "ISO-R6",
+      "ISO-R7"
+    ]
+  },
+  "expected_criteria": {
+    "clean_positive": false,
+    "critical_false_pass": false,
+    "passes_bar": {
+      "asd-ste100": true,
+      "din-8581": true,
+      "faa-plain-language": true,
+      "iso-24495": true
+    },
+    "preservation_status": "not_applicable"
+  },
+  "expected_findings": [
+    "WS-01b",
+    "WS-05",
+    "WS-07",
+    "WS-08"
+  ],
+  "item_content_sha256": "e197fda876d542ec36a32c64c025660c50a6d1051d1b4a07aaf9faee37ee58fb",
+  "item_id": "guide-18f-06",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "As part of ongoing site maintenance, you should [audit your content](https://methods.18f.gov/#content-audit) to keep everything updated and identify [potential duplication]({{ \"our-approach/avoid-duplication/\" | relative_url }}).",
+      "content_sha256": "e197fda876d542ec36a32c64c025660c50a6d1051d1b4a07aaf9faee37ee58fb",
+      "quote": "As part of ongoing site maintenance, you should [audit your content](https://methods.18f.gov/#content-audit) to keep everything updated and identify [potential duplication]({{ \"our-approach/avoid-duplication/\" | relative_url }}).",
+      "source_version": "commit 1b1723d3d5b8f91d92c16487c88b56265dc0ec3a",
+      "verdict": "supported"
+    },
+    {
+      "claim": "Conduct [usability testing](https://methods.18f.gov/#usability-testing) sessions regularly to understand how people access, use, and interpret key pieces of content on your site.",
+      "content_sha256": "e197fda876d542ec36a32c64c025660c50a6d1051d1b4a07aaf9faee37ee58fb",
+      "quote": "Conduct [usability testing](https://methods.18f.gov/#usability-testing) sessions regularly to understand how people access, use, and interpret key pieces of content on your site.",
+      "source_version": "commit 1b1723d3d5b8f91d92c16487c88b56265dc0ec3a",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "rater_b": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "e197fda876d542ec36a32c64c025660c50a6d1051d1b4a07aaf9faee37ee58fb",
+  "source_id": "guide-18f-06",
+  "source_version": "commit 1b1723d3d5b8f91d92c16487c88b56265dc0ec3a",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

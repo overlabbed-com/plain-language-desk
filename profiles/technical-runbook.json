@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "id": "technical-runbook",
+  "version": "1.0.0",
+  "base_ruleset": "faa-plain-language",
+  "description": "Domain profile for technical procedures an operator runs under time pressure.",
+  "prompt_version": "1.0.0",
+  "audience_presets": {
+    "general": {
+      "version": "1.0.0",
+      "label": "General reader",
+      "text": "Write for a general reader who needs to understand what the procedure does and when to stop. Spell out technical terms at first use."
+    },
+    "security_executive": {
+      "version": "1.0.0",
+      "label": "Security executive",
+      "text": "Write for an executive who approves risk and downtime. State the purpose, risk, impact of failure, and rollback in brief plain terms."
+    },
+    "incident_responder": {
+      "version": "1.0.0",
+      "label": "Incident responder",
+      "text": "Write for an incident responder who follows the runbook under time pressure. Put the trigger, critical steps, and rollback path first."
+    },
+    "technical_operator": {
+      "version": "1.0.0",
+      "label": "Technical operator",
+      "text": "Write for the operator who runs the commands. Use exact commands, flags, paths, expected output, and stop conditions."
+    },
+    "policy_reader": {
+      "version": "1.0.0",
+      "label": "Policy reader",
+      "text": "Write for a policy reader who checks control and audit requirements. Name the approval needed, the evidence to record, and the rollback."
+    }
+  },
+  "approved_terms": [
+    "runbook",
+    "rollback",
+    "failover",
+    "health check",
+    "idempotent",
+    "canary",
+    "playbook",
+    "blue-green deployment",
+    "circuit breaker",
+    "rate limit",
+    "hotfix",
+    "staging environment"
+  ],
+  "acronym_allowlist": [
+    "RTO",
+    "RPO",
+    "MTTR",
+    "MTTD",
+    "SRE",
+    "API",
+    "CLI",
+    "HTTP",
+    "HTTPS",
+    "JSON",
+    "YAML",
+    "SQL",
+    "TLS",
+    "SSH",
+    "DNS",
+    "URL",
+    "CPU",
+    "RAM"
+  ],
+  "genre_checklist": [
+    "State the goal and the prerequisites before the first step.",
+    "Number each step and start it with an action verb.",
+    "Name the exact command, file, or setting for each step.",
+    "Give the expected result and the recovery step for each risky action.",
+    "Warn the reader before any destructive or irreversible step."
+  ],
+  "prompt_guidance": "Write a runbook that an operator can follow under pressure. Keep commands, flags, paths, and setting names exact. Use one action per step. State the expected result and the recovery path. Do not change code, values, or identifiers.",
+  "scoring_overrides": {
+    "reason": "Technical runbooks often describe system state and command results in passive voice, so the passive-ratio thresholds are relaxed while all other base rules stay in force.",
+    "domain_identifiers": false,
+    "passive_ratio_thresholds": [
+      0.2,
+      0.35
+    ]
+  }
+}

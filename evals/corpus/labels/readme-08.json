@@ -1,0 +1,124 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "fbe3bbc979f655d2c9887aaf1e72621339f6518f99626eeaaf0fb86ebd4b77e4",
+  "expected_by_ruleset": {
+    "asd-ste100": [
+      "STE-01",
+      "STE-03",
+      "STE-04",
+      "STE-06",
+      "STE-07"
+    ],
+    "din-8581": [
+      "DIN-R1",
+      "DIN-R9"
+    ],
+    "faa-plain-language": [
+      "WS-02",
+      "WS-03b",
+      "WS-07",
+      "WS-08"
+    ],
+    "iso-24495": [
+      "ISO-R2",
+      "ISO-R4",
+      "ISO-R6",
+      "ISO-R7"
+    ]
+  },
+  "expected_criteria": {
+    "clean_positive": false,
+    "critical_false_pass": false,
+    "passes_bar": {
+      "asd-ste100": false,
+      "din-8581": true,
+      "faa-plain-language": true,
+      "iso-24495": true
+    },
+    "preservation_status": "not_applicable"
+  },
+  "expected_findings": [
+    "WS-02",
+    "WS-03b",
+    "WS-07",
+    "WS-08"
+  ],
+  "item_content_sha256": "fbe3bbc979f655d2c9887aaf1e72621339f6518f99626eeaaf0fb86ebd4b77e4",
+  "item_id": "readme-08",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "Independent TechEmpower benchmarks show **FastAPI** applications running under Uvicorn as [one of the fastest Python frameworks available](https://www.techempower.com/benchmarks/#section=test&runid=7464e520-0dc2-473d-bd34-dbdfd7e85911&hw=ph&test=query&l=zijzen-7), only below Starlette and Uvicorn themselves (used internally by FastAPI).",
+      "content_sha256": "fbe3bbc979f655d2c9887aaf1e72621339f6518f99626eeaaf0fb86ebd4b77e4",
+      "quote": "Independent TechEmpower benchmarks show **FastAPI** applications running under Uvicorn as [one of the fastest Python frameworks available](https://www.techempower.com/benchmarks/#section=test&runid=7464e520-0dc2-473d-bd34-dbdfd7e85911&hw=ph&test=query&l=zijzen-7), only below Starlette and Uvicorn themselves (used internally by FastAPI).",
+      "source_version": "commit 2d6a88492474311028f2e5d98b7995a6b3b7f114",
+      "verdict": "supported"
+    },
+    {
+      "claim": "<a href=\"https://www.propelauth.com/?utm_source=fastapi&utm_campaign=1223&utm_medium=mainbadge\" target=\"_blank\" title=\"Auth, user management and more for your B2B product\"><img src=\"https://fastapi.tiangolo.com/img/sponsors/propelauth.png\"></a>",
+      "content_sha256": "fbe3bbc979f655d2c9887aaf1e72621339f6518f99626eeaaf0fb86ebd4b77e4",
+      "quote": "<a href=\"https://www.propelauth.com/?utm_source=fastapi&utm_campaign=1223&utm_medium=mainbadge\" target=\"_blank\" title=\"Auth, user management and more for your B2B product\"><img src=\"https://fastapi.tiangolo.com/img/sponsors/propelauth.png\"></a>",
+      "source_version": "commit 2d6a88492474311028f2e5d98b7995a6b3b7f114",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "rater_b": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "fbe3bbc979f655d2c9887aaf1e72621339f6518f99626eeaaf0fb86ebd4b77e4",
+  "source_id": "readme-08",
+  "source_version": "commit 2d6a88492474311028f2e5d98b7995a6b3b7f114",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

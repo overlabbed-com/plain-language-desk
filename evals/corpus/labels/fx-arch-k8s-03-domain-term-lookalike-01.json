@@ -1,0 +1,120 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "39bef095217a228a2b9dcc94771fadc80c519f03e0ff6711d0e3160ffd5cf411",
+  "expected_by_ruleset": {
+    "asd-ste100": [
+      "STE-01",
+      "STE-03"
+    ],
+    "din-8581": [
+      "DIN-R1"
+    ],
+    "faa-plain-language": [
+      "WS-01b",
+      "WS-03",
+      "WS-08"
+    ],
+    "iso-24495": [
+      "ISO-R2",
+      "ISO-R6",
+      "ISO-R7"
+    ]
+  },
+  "expected_criteria": {
+    "clean_positive": false,
+    "critical_false_pass": false,
+    "mutation_type": "domain_term_lookalike",
+    "passes_bar": {
+      "asd-ste100": false,
+      "din-8581": true,
+      "faa-plain-language": true,
+      "iso-24495": true
+    },
+    "preservation_status": "verified"
+  },
+  "expected_findings": [
+    "WS-01b",
+    "WS-03",
+    "WS-08"
+  ],
+  "item_content_sha256": "7ac8e91d5a2affc9847c85d3745f679d9c9f630b12687e18159da2879f749f7d",
+  "item_id": "fx-arch-k8s-03-domain-term-lookalike-01",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "Use the API and JSON over HTTPS with TLS and the CPU, GPU, SQL, DNS, and HTTP checks.",
+      "content_sha256": "39bef095217a228a2b9dcc94771fadc80c519f03e0ff6711d0e3160ffd5cf411",
+      "quote": "Distributed systems often have a need for _leases_, which provide a mechanism to lock shared resources",
+      "source_version": "commit db16f4268e7f4f21187b5087f72396daef6517a6",
+      "verdict": "supported"
+    },
+    {
+      "claim": "In Kubernetes, the lease concept is represented by [Lease](/docs/reference/kubernetes-api/cluster-resources/lease-v1/)",
+      "content_sha256": "39bef095217a228a2b9dcc94771fadc80c519f03e0ff6711d0e3160ffd5cf411",
+      "quote": "In Kubernetes, the lease concept is represented by [Lease](/docs/reference/kubernetes-api/cluster-resources/lease-v1/)",
+      "source_version": "commit db16f4268e7f4f21187b5087f72396daef6517a6",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 3,
+      "defect_present": 0,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "rater_b": {
+      "clarity_ordinal": 3,
+      "defect_present": 0,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "39bef095217a228a2b9dcc94771fadc80c519f03e0ff6711d0e3160ffd5cf411",
+  "source_id": "arch-k8s-03",
+  "source_version": "commit db16f4268e7f4f21187b5087f72396daef6517a6",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

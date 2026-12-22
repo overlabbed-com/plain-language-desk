@@ -1,0 +1,100 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "f395b30f199e8b306ebe5817c64bf81b939cda2d4f35528a1b4c4347880dd117",
+  "expected_by_ruleset": {
+    "asd-ste100": [],
+    "din-8581": [],
+    "faa-plain-language": [],
+    "iso-24495": []
+  },
+  "expected_criteria": {
+    "clean_positive": true,
+    "critical_false_pass": false,
+    "passes_bar": {
+      "asd-ste100": true,
+      "din-8581": true,
+      "faa-plain-language": true,
+      "iso-24495": true
+    },
+    "preservation_status": "not_applicable"
+  },
+  "expected_findings": [],
+  "item_content_sha256": "f395b30f199e8b306ebe5817c64bf81b939cda2d4f35528a1b4c4347880dd117",
+  "item_id": "readme-06",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "Additionally, we waive copyright and related rights in the work worldwide through the [CC0 1.0 Universal public domain dedication](https://creativecommons.org/publicdomain/zero/1.0/).",
+      "content_sha256": "f395b30f199e8b306ebe5817c64bf81b939cda2d4f35528a1b4c4347880dd117",
+      "quote": "Additionally, we waive copyright and related rights in the work worldwide through the [CC0 1.0 Universal public domain dedication](https://creativecommons.org/publicdomain/zero/1.0/).",
+      "source_version": "commit 1b1723d3d5b8f91d92c16487c88b56265dc0ec3a",
+      "verdict": "supported"
+    },
+    {
+      "claim": "We've since expanded the guide to cover more topics, reorganized things, and moved the site from 18F Pages to [Federalist](https://github.com/18F/federalist/).",
+      "content_sha256": "f395b30f199e8b306ebe5817c64bf81b939cda2d4f35528a1b4c4347880dd117",
+      "quote": "We've since expanded the guide to cover more topics, reorganized things, and moved the site from 18F Pages to [Federalist](https://github.com/18F/federalist/).",
+      "source_version": "commit 1b1723d3d5b8f91d92c16487c88b56265dc0ec3a",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 5,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "rater_b": {
+      "clarity_ordinal": 5,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "f395b30f199e8b306ebe5817c64bf81b939cda2d4f35528a1b4c4347880dd117",
+  "source_id": "readme-06",
+  "source_version": "commit 1b1723d3d5b8f91d92c16487c88b56265dc0ec3a",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

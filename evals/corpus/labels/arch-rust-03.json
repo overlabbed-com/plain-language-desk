@@ -1,0 +1,120 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "e7e7b8a143345a7deaf64163ea8a728526fe6d6af6e42f3a5191cd682ae0f268",
+  "expected_by_ruleset": {
+    "asd-ste100": [
+      "STE-01",
+      "STE-02",
+      "STE-03",
+      "STE-04"
+    ],
+    "din-8581": [
+      "DIN-R1",
+      "DIN-R2"
+    ],
+    "faa-plain-language": [
+      "WS-01b",
+      "WS-03",
+      "WS-03b"
+    ],
+    "iso-24495": [
+      "ISO-R1",
+      "ISO-R2",
+      "ISO-R6"
+    ]
+  },
+  "expected_criteria": {
+    "clean_positive": false,
+    "critical_false_pass": false,
+    "passes_bar": {
+      "asd-ste100": false,
+      "din-8581": false,
+      "faa-plain-language": true,
+      "iso-24495": true
+    },
+    "preservation_status": "not_applicable"
+  },
+  "expected_findings": [
+    "WS-01b",
+    "WS-03",
+    "WS-03b"
+  ],
+  "item_content_sha256": "e7e7b8a143345a7deaf64163ea8a728526fe6d6af6e42f3a5191cd682ae0f268",
+  "item_id": "arch-rust-03",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "<Listing number=\"3-1\" file-name=\"src/main.rs\" caption=\"A `main` function declaration containing one statement\">",
+      "content_sha256": "e7e7b8a143345a7deaf64163ea8a728526fe6d6af6e42f3a5191cd682ae0f268",
+      "quote": "<Listing number=\"3-1\" file-name=\"src/main.rs\" caption=\"A `main` function declaration containing one statement\">",
+      "source_version": "commit c976903459e37407cfa6964530ea3469957b3549",
+      "verdict": "supported"
+    },
+    {
+      "claim": "The `let y = 6` statement does not return a value, so there isn’t anything for",
+      "content_sha256": "e7e7b8a143345a7deaf64163ea8a728526fe6d6af6e42f3a5191cd682ae0f268",
+      "quote": "The `let y = 6` statement does not return a value, so there isn’t anything for",
+      "source_version": "commit c976903459e37407cfa6964530ea3469957b3549",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "rater_b": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "e7e7b8a143345a7deaf64163ea8a728526fe6d6af6e42f3a5191cd682ae0f268",
+  "source_id": "arch-rust-03",
+  "source_version": "commit c976903459e37407cfa6964530ea3469957b3549",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

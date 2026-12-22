@@ -1,0 +1,21 @@
+{
+  "corpus_version": "2026.12.22",
+  "generation": 1,
+  "rotations": [
+    {
+      "canary_id": "fx-guide-msstyle-07-canary-good-01",
+      "canary_kind": "known_good",
+      "reason": "Pre-publication draft canary v0 was exposed in an internal review copy; retired before first public release and replaced with an unseen v1 canary.",
+      "recorded_at": "2026-12-22T00:00:00Z",
+      "recorded_by": "corpus_owner",
+      "replacement_generation": 1,
+      "replacement_id": "fx-guide-msstyle-07-canary-good-01",
+      "replacement_sha256": "39e20f15a5d1a7ad5b5137df4dc931dc0b5c7af89a39f683b166fb0292db3482",
+      "retired_sha256": "dc0539d5a2ab38fb2d57f0b16fac38a9eba34b70ca825a6cec174dd50c3d1bd6",
+      "retired_text_exposed": false,
+      "rotation_id": "rot-0001",
+      "tombstone_path": "tombstones/canary-good-v0.json"
+    }
+  ],
+  "schema_version": "1.0"
+}

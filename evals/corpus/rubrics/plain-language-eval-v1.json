@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "rubric_version": "plain-language-eval-v1",
+  "title": "Authoritative-sample plain-language evaluation rubric",
+  "scope": "Replay evaluation of deterministic scoring and form-preservation against public authoritative snapshots and derived fixtures.",
+  "scales": {
+    "binary": {"0": "absent / false / rejected", "1": "present / true / verified"},
+    "ordinal_1_5": {
+      "1": "defective or misleading",
+      "2": "derived defect fixture with a planted meaning or mechanics defect",
+      "3": "authentic reference document with real mechanical issues",
+      "4": "clear reference document",
+      "5": "adjudicated clean positive"
+    }
+  },
+  "criteria": [
+    {
+      "id": "material_claim_holds",
+      "description": "The candidate statement is supported by an exact quote in the named authoritative source snapshot; contradicted or not_established claims score 0.",
+      "scale": "binary",
+      "family": "material_claim_holds",
+      "gate_family": true,
+      "agreement_floor": 0.80
+    },
+    {
+      "id": "passes_bar_faa",
+      "description": "The document meets or exceeds the FAA plain-language ruleset bar (80) without being exempt.",
+      "scale": "binary",
+      "family": "passes_bar_faa",
+      "gate_family": true,
+      "agreement_floor": 0.80
+    },
+    {
+      "id": "defect_present",
+      "description": "For derived fixtures and canaries, whether the fixture contains an expected defect under the primary ruleset.",
+      "scale": "binary",
+      "family": "defect_present",
+      "gate_family": true,
+      "agreement_floor": 0.80
+    },
+    {
+      "id": "clarity_ordinal",
+      "description": "Anchored 1-5 editorial clarity judgment used for diagnostic agreement reporting.",
+      "scale": "ordinal_1_5",
+      "family": "clarity_ordinal",
+      "gate_family": false,
+      "agreement_floor": 0.67
+    }
+  ],
+  "agreement": {
+    "statistic": "krippendorff_alpha",
+    "confidence_level": 0.95,
+    "bootstrap_resamples": 1000,
+    "bootstrap_seed": 20261221,
+    "gated_floor": 0.80,
+    "diagnostic_floor": 0.67
+  },
+  "critical_mutation_types": ["meaning_change", "fact_drop", "obligation_change"]
+}

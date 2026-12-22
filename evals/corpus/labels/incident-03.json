@@ -1,0 +1,116 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "0c8ae961a3364426f9be775ed348868283eaa851ace55c1bdc340f363d69502e",
+  "expected_by_ruleset": {
+    "asd-ste100": [
+      "STE-01"
+    ],
+    "din-8581": [
+      "DIN-R1"
+    ],
+    "faa-plain-language": [
+      "WS-01b",
+      "WS-08",
+      "WS-09"
+    ],
+    "iso-24495": [
+      "ISO-R1",
+      "ISO-R5",
+      "ISO-R7"
+    ]
+  },
+  "expected_criteria": {
+    "clean_positive": false,
+    "critical_false_pass": false,
+    "passes_bar": {
+      "asd-ste100": true,
+      "din-8581": true,
+      "faa-plain-language": false,
+      "iso-24495": false
+    },
+    "preservation_status": "not_applicable"
+  },
+  "expected_findings": [
+    "WS-01b",
+    "WS-08",
+    "WS-09"
+  ],
+  "item_content_sha256": "0c8ae961a3364426f9be775ed348868283eaa851ace55c1bdc340f363d69502e",
+  "item_id": "incident-03",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "14:12: cloudcephosd1013 starts having drive issues (sdj disappears, and the os hangs momentarily)  Jul 11 14:12:32 cloudcephosd1013 kernel: INFO: task md2_raid1:668 blocked for more than 120 seconds.",
+      "content_sha256": "0c8ae961a3364426f9be775ed348868283eaa851ace55c1bdc340f363d69502e",
+      "quote": "14:12: cloudcephosd1013 starts having drive issues (sdj disappears, and the os hangs momentarily)  Jul 11 14:12:32 cloudcephosd1013 kernel: INFO: task md2_raid1:668 blocked for more than 120 seconds.",
+      "source_version": "revision 2324634 (2025-07-17T16:11:35Z)",
+      "verdict": "supported"
+    },
+    {
+      "claim": "09:25 Francesco Negri starts wmcs.toolforge.k8s.reboot for tools-k8s-worker-nfs-77, tools-k8s-worker-nfs-68, tools-k8s-worker-nfs-37, as they were alerting with “many processes in D state”",
+      "content_sha256": "0c8ae961a3364426f9be775ed348868283eaa851ace55c1bdc340f363d69502e",
+      "quote": "09:25 Francesco Negri starts wmcs.toolforge.k8s.reboot for tools-k8s-worker-nfs-77, tools-k8s-worker-nfs-68, tools-k8s-worker-nfs-37, as they were alerting with “many processes in D state”",
+      "source_version": "revision 2324634 (2025-07-17T16:11:35Z)",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 0
+    },
+    "rater_b": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 0
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "0c8ae961a3364426f9be775ed348868283eaa851ace55c1bdc340f363d69502e",
+  "source_id": "incident-03",
+  "source_version": "revision 2324634 (2025-07-17T16:11:35Z)",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

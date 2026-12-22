@@ -1,0 +1,34 @@
+{
+  "asd-ste100": {
+    "acronym_whitelist": [],
+    "bar": 80,
+    "exempt_below_words": 50,
+    "language": "en",
+    "scorer": "STE/1.0",
+    "version": "1.0.0"
+  },
+  "din-8581": {
+    "acronym_whitelist": [],
+    "bar": 80,
+    "exempt_below_words": 50,
+    "language": "de",
+    "scorer": "DIN8581/1.0",
+    "version": "1.0.0"
+  },
+  "faa-plain-language": {
+    "acronym_whitelist": [],
+    "bar": 80,
+    "exempt_below_words": 50,
+    "language": "en",
+    "scorer": "WPS/1.4",
+    "version": "1.0.0"
+  },
+  "iso-24495": {
+    "acronym_whitelist": [],
+    "bar": 80,
+    "exempt_below_words": 50,
+    "language": "en",
+    "scorer": "ISO24495/1.0",
+    "version": "1.0.0"
+  }
+}

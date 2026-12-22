@@ -1,0 +1,120 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "62f7737e74172d3d2177bd838c1bc44461d0a70c37cfd09d9e4669252b480775",
+  "expected_by_ruleset": {
+    "asd-ste100": [
+      "STE-01",
+      "STE-03"
+    ],
+    "din-8581": [
+      "DIN-R1"
+    ],
+    "faa-plain-language": [
+      "WS-01b",
+      "WS-03",
+      "WS-05",
+      "WS-08"
+    ],
+    "iso-24495": [
+      "ISO-R1",
+      "ISO-R2",
+      "ISO-R3",
+      "ISO-R7"
+    ]
+  },
+  "expected_criteria": {
+    "clean_positive": false,
+    "critical_false_pass": false,
+    "passes_bar": {
+      "asd-ste100": true,
+      "din-8581": true,
+      "faa-plain-language": false,
+      "iso-24495": false
+    },
+    "preservation_status": "not_applicable"
+  },
+  "expected_findings": [
+    "WS-01b",
+    "WS-03",
+    "WS-05",
+    "WS-08"
+  ],
+  "item_content_sha256": "62f7737e74172d3d2177bd838c1bc44461d0a70c37cfd09d9e4669252b480775",
+  "item_id": "sec-asvs-12",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "While the use of wildcard TLS certificates is not inherently insecure, a compromise of a certificate that is deployed across all owned environments (e.g., production, staging, development, and test) may lead to a compromise of the security posture of the applications using it.",
+      "content_sha256": "62f7737e74172d3d2177bd838c1bc44461d0a70c37cfd09d9e4669252b480775",
+      "quote": "While the use of wildcard TLS certificates is not inherently insecure, a compromise of a certificate that is deployed across all owned environments (e.g., production, staging, development, and test) may lead to a compromise of the security posture of the applications using it.",
+      "source_version": "commit c0930bfdda1bfca01b3a4b248667e6a95a8a25ae",
+      "verdict": "supported"
+    },
+    {
+      "claim": "This chapter includes requirements related to the specific mechanisms that should be in place to protect data in transit, both between an end-user client and a backend service, as well as between internal and backend services.",
+      "content_sha256": "62f7737e74172d3d2177bd838c1bc44461d0a70c37cfd09d9e4669252b480775",
+      "quote": "This chapter includes requirements related to the specific mechanisms that should be in place to protect data in transit, both between an end-user client and a backend service, as well as between internal and backend services.",
+      "source_version": "commit c0930bfdda1bfca01b3a4b248667e6a95a8a25ae",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 0
+    },
+    "rater_b": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 0
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "62f7737e74172d3d2177bd838c1bc44461d0a70c37cfd09d9e4669252b480775",
+  "source_id": "sec-asvs-12",
+  "source_version": "commit c0930bfdda1bfca01b3a4b248667e6a95a8a25ae",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

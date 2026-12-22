@@ -1,0 +1,121 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "9d31bea9ab948f3df0c8488ef013497511aab091140f374fc743f9c3de10c8ae",
+  "expected_by_ruleset": {
+    "asd-ste100": [
+      "STE-05"
+    ],
+    "din-8581": [],
+    "faa-plain-language": [
+      "WS-04",
+      "WS-05",
+      "WS-06",
+      "WS-07",
+      "WS-08"
+    ],
+    "iso-24495": [
+      "ISO-R3",
+      "ISO-R6",
+      "ISO-R7"
+    ]
+  },
+  "expected_criteria": {
+    "clean_positive": false,
+    "critical_false_pass": false,
+    "mutation_type": "grammar_mechanics",
+    "passes_bar": {
+      "asd-ste100": true,
+      "din-8581": true,
+      "faa-plain-language": false,
+      "iso-24495": true
+    },
+    "preservation_status": "rejected"
+  },
+  "expected_findings": [
+    "WS-04",
+    "WS-05",
+    "WS-06",
+    "WS-07",
+    "WS-08"
+  ],
+  "item_content_sha256": "b8b8768c3bc71ad03124a149054bf1be3545da0d117bad599586697209f27e7a",
+  "item_id": "fx-guide-18f-09-grammar-mechanics-01",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "The operator shall perform an assessment of the alert prior to the very detailed briefing.",
+      "content_sha256": "9d31bea9ab948f3df0c8488ef013497511aab091140f374fc743f9c3de10c8ae",
+      "quote": "Abbreviations are any shortened or contracted word or phrase.",
+      "source_version": "commit 1b1723d3d5b8f91d92c16487c88b56265dc0ec3a",
+      "verdict": "supported"
+    },
+    {
+      "claim": "In the most technical sense, there is a difference between acronyms (abbreviations pronounced as words, like *NASA*) and initialisms (abbreviations pronounced as letters, like *FBI*).",
+      "content_sha256": "9d31bea9ab948f3df0c8488ef013497511aab091140f374fc743f9c3de10c8ae",
+      "quote": "In the most technical sense, there is a difference between acronyms (abbreviations pronounced as words, like *NASA*) and initialisms (abbreviations pronounced as letters, like *FBI*).",
+      "source_version": "commit 1b1723d3d5b8f91d92c16487c88b56265dc0ec3a",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 2,
+      "defect_present": 1,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 0
+    },
+    "rater_b": {
+      "clarity_ordinal": 2,
+      "defect_present": 1,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 0
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "9d31bea9ab948f3df0c8488ef013497511aab091140f374fc743f9c3de10c8ae",
+  "source_id": "guide-18f-09",
+  "source_version": "commit 1b1723d3d5b8f91d92c16487c88b56265dc0ec3a",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

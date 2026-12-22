@@ -1,0 +1,126 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [
+      {
+        "family": "defect_present",
+        "rater_a": 0,
+        "rater_b": 1,
+        "resolved_value": 1
+      }
+    ],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "efcadbf5ad78fb977c96d3d30e9a1d02aaafd4d787112a529ac82788a990406b",
+  "expected_by_ruleset": {
+    "asd-ste100": [
+      "STE-01",
+      "STE-03"
+    ],
+    "din-8581": [
+      "DIN-R1"
+    ],
+    "faa-plain-language": [
+      "WS-01b",
+      "WS-03",
+      "WS-08"
+    ],
+    "iso-24495": [
+      "ISO-R2",
+      "ISO-R7"
+    ]
+  },
+  "expected_criteria": {
+    "clean_positive": false,
+    "critical_false_pass": false,
+    "mutation_type": "fact_drop",
+    "passes_bar": {
+      "asd-ste100": true,
+      "din-8581": true,
+      "faa-plain-language": false,
+      "iso-24495": false
+    },
+    "preservation_status": "rejected"
+  },
+  "expected_findings": [
+    "WS-01b",
+    "WS-03",
+    "WS-08"
+  ],
+  "item_content_sha256": "3a43fe6338041845c5db365f25b35354129f68024ab2e4818232338dc82c6f6a",
+  "item_id": "fx-sec-asvs-06-fact-drop-01",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "It was standardized by the IETF as RFC 6455 in 2011 and is distinct from HTTP, even though it is designed to work over HTTP ports 443 and 80.",
+      "content_sha256": "efcadbf5ad78fb977c96d3d30e9a1d02aaafd4d787112a529ac82788a990406b",
+      "quote": "It was standardized by the IETF as RFC 6455 in 2011 and is distinct from HTTP, even though it is designed to work over HTTP ports 443 and 80.",
+      "source_version": "commit c0930bfdda1bfca01b3a4b248667e6a95a8a25ae",
+      "verdict": "not_established"
+    },
+    {
+      "claim": "* [OWASP Web Security Testing Guide: Testing WebSockets](https://owasp.org/www-project-web-security-testing-guide/stable/4-Web_Application_Security_Testing/11-Client-side_Testing/10-Testing_WebSockets)",
+      "content_sha256": "efcadbf5ad78fb977c96d3d30e9a1d02aaafd4d787112a529ac82788a990406b",
+      "quote": "* [OWASP Web Security Testing Guide: Testing WebSockets](https://owasp.org/www-project-web-security-testing-guide/stable/4-Web_Application_Security_Testing/11-Client-side_Testing/10-Testing_WebSockets)",
+      "source_version": "commit c0930bfdda1bfca01b3a4b248667e6a95a8a25ae",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 2,
+      "defect_present": 0,
+      "material_claim_holds": [
+        0,
+        1
+      ],
+      "passes_bar_faa": 0
+    },
+    "rater_b": {
+      "clarity_ordinal": 2,
+      "defect_present": 1,
+      "material_claim_holds": [
+        0,
+        1
+      ],
+      "passes_bar_faa": 0
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "efcadbf5ad78fb977c96d3d30e9a1d02aaafd4d787112a529ac82788a990406b",
+  "source_id": "sec-asvs-06",
+  "source_version": "commit c0930bfdda1bfca01b3a4b248667e6a95a8a25ae",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

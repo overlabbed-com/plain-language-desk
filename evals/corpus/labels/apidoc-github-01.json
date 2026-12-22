@@ -1,0 +1,119 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "f4ef60552b648269b0ec45c7f16d41fa5e5c245ab7b70b93d9c006cfb815e628",
+  "expected_by_ruleset": {
+    "asd-ste100": [
+      "STE-01",
+      "STE-03"
+    ],
+    "din-8581": [
+      "DIN-R1"
+    ],
+    "faa-plain-language": [
+      "WS-01b",
+      "WS-03",
+      "WS-05",
+      "WS-08"
+    ],
+    "iso-24495": [
+      "ISO-R1",
+      "ISO-R3",
+      "ISO-R7"
+    ]
+  },
+  "expected_criteria": {
+    "clean_positive": false,
+    "critical_false_pass": false,
+    "passes_bar": {
+      "asd-ste100": true,
+      "din-8581": true,
+      "faa-plain-language": true,
+      "iso-24495": true
+    },
+    "preservation_status": "not_applicable"
+  },
+  "expected_findings": [
+    "WS-01b",
+    "WS-03",
+    "WS-05",
+    "WS-08"
+  ],
+  "item_content_sha256": "f4ef60552b648269b0ec45c7f16d41fa5e5c245ab7b70b93d9c006cfb815e628",
+  "item_id": "apidoc-github-01",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "If you are building scripts or applications that use the REST API, you might also be interested in using webhooks to get notified about events or a {% data variables.product.prodname_github_app %} to access resources on behalf of a user or in an organization.",
+      "content_sha256": "f4ef60552b648269b0ec45c7f16d41fa5e5c245ab7b70b93d9c006cfb815e628",
+      "quote": "If you are building scripts or applications that use the REST API, you might also be interested in using webhooks to get notified about events or a {% data variables.product.prodname_github_app %} to access resources on behalf of a user or in an organization.",
+      "source_version": "commit c31498743de93403add24bf4f5ffcfe7812433c4",
+      "verdict": "supported"
+    },
+    {
+      "claim": "You can use {% data variables.product.company_short %}'s API to build scripts and applications that automate processes, integrate with {% data variables.product.company_short %}, and extend {% data variables.product.company_short %}.",
+      "content_sha256": "f4ef60552b648269b0ec45c7f16d41fa5e5c245ab7b70b93d9c006cfb815e628",
+      "quote": "You can use {% data variables.product.company_short %}'s API to build scripts and applications that automate processes, integrate with {% data variables.product.company_short %}, and extend {% data variables.product.company_short %}.",
+      "source_version": "commit c31498743de93403add24bf4f5ffcfe7812433c4",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "rater_b": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "f4ef60552b648269b0ec45c7f16d41fa5e5c245ab7b70b93d9c006cfb815e628",
+  "source_id": "apidoc-github-01",
+  "source_version": "commit c31498743de93403add24bf4f5ffcfe7812433c4",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

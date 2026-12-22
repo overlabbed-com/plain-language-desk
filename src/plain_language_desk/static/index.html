@@ -36,6 +36,15 @@
   pre, .source { white-space:pre-wrap; word-break:break-word; background:#fbfcfd; border:1px solid var(--line); border-radius:6px; padding:.75rem; overflow:auto; max-height:28rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:.88rem; }
   mark { padding:0 .1rem; border-radius:2px; background:#fde68a; color:#111827; }
   mark.high { background:#fca5a5; }
+  .focus-flash { outline:3px solid var(--accent); outline-offset:2px; background:#bfdbfe; }
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  del.diff-del { background:#fee2e2; text-decoration:line-through; text-decoration-thickness:2px; }
+  ins.diff-ins { background:#dcfce7; text-decoration:underline; text-decoration-thickness:2px; }
+  .diff-pane { min-height:3rem; }
+  .finding-actions { margin-top:.35rem; display:flex; flex-wrap:wrap; gap:.5rem; }
+  .link-button { background:none; border:0; color:var(--accent); padding:.1rem 0; text-decoration:underline; cursor:pointer; font-weight:600; }
+  .pack-list { list-style:none; padding:0; margin:.5rem 0; }
+  .pack-list li { border-top:1px solid var(--line); padding:.35rem 0; display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
   .finding-list { list-style:none; padding:0; margin:0; }
   .finding-list li { border-top:1px solid var(--line); padding:.65rem 0; }
   .finding-list li:first-child { border-top:0; }
@@ -83,6 +92,10 @@
           <label for="bar">Bar (1–100)</label>
           <input id="bar" type="number" min="1" max="100" step="1">
         </div>
+        <div>
+          <label for="profile">Domain profile (optional)</label>
+          <select id="profile"><option value="">None (default scoring)</option></select>
+        </div>
       </div>
       <label for="document">Text to review</label>
       <textarea id="document" spellcheck="false" placeholder="Paste prose here, or open a file above."></textarea>
@@ -108,7 +121,23 @@
           <label for="audience">Audience (optional, 500 characters max)</label>
           <input id="audience" type="text" maxlength="500" placeholder="e.g. ship engineers">
         </div>
+        <div>
+          <label for="audience-preset">Audience preset</label>
+          <select id="audience-preset"><option value="">None (use free text)</option></select>
+        </div>
       </div>
+      <details style="margin-top:.75rem" id="packs-panel">
+        <summary>Reusable packs (stored in this browser only)</summary>
+        <p class="muted">Packs hold a glossary, protected terms, and an audience preset. They stay in this browser's storage, are schema-checked and size-limited, and render as text only.</p>
+        <div class="actions">
+          <button id="save-pack-btn" type="button">Save current fields as pack</button>
+          <label class="link-button" for="import-pack-file" style="margin:0">Import pack JSON</label>
+          <input id="import-pack-file" type="file" accept="application/json,.json" style="max-width:14rem">
+          <button id="clear-packs-btn" type="button">Clear saved packs</button>
+        </div>
+        <div id="pack-status" class="status" role="status" aria-live="polite"></div>
+        <ul id="pack-list" class="pack-list" aria-label="Saved packs"></ul>
+      </details>
       <details style="margin-top:.75rem">
         <summary>Glossary, protected terms, and request options</summary>
         <div class="grid" style="margin-top:.5rem">
@@ -150,12 +179,18 @@
           <div class="metric"><div class="muted">Bar</div><div class="value" id="m-bar">—</div></div>
           <div class="metric"><div class="muted">Outcome</div><div class="value" id="m-outcome">—</div></div>
           <div class="metric"><div class="muted">Verification</div><div class="value" id="m-preserved" style="font-size:1rem">—</div></div>
+          <div class="metric"><div class="muted">Model</div><div class="value" id="m-model" style="font-size:.95rem">—</div></div>
+          <div class="metric"><div class="muted">Rounds</div><div class="value" id="m-rounds">—</div></div>
+          <div class="metric"><div class="muted">Time</div><div class="value" id="m-time" style="font-size:.95rem">—</div></div>
+          <div class="metric"><div class="muted">Tokens</div><div class="value" id="m-tokens">—</div></div>
         </div>
         <div id="conformance-box" class="muted"></div>
+        <div id="profile-box" class="muted"></div>
         <div id="draft-banner" class="draft-banner hidden">
           <strong id="draft-label">Draft — review required.</strong>
           <div id="draft-reason" class="muted"></div>
         </div>
+        <div id="verification-notice" class="muted"></div>
         <div id="warnings" class="status" role="status" aria-live="polite"></div>
       </div>
 
@@ -171,6 +206,7 @@
             <ul id="finding-list" class="finding-list"></ul>
           </div>
         </div>
+        <div id="finding-draft-status" class="muted" role="status" aria-live="polite"></div>
         <details>
           <summary>Regions excluded from scoring</summary>
           <ul id="excluded-list"></ul>
@@ -188,12 +224,15 @@
         </div>
         <label for="review-confirm" style="display:flex;align-items:center;gap:.5rem;margin-top:.5rem">
           <input id="review-confirm" type="checkbox" style="width:auto" disabled>
-          <span>I compared the original and the draft and confirm that the meaning is unchanged.</span>
+          <span>I compared the original and the draft and confirm the draft is ready for review. Form checks do not prove meaning is unchanged.</span>
         </label>
+        <div id="diff-summary" class="muted" role="status" aria-live="polite"></div>
         <div class="two" style="margin-top:.75rem">
-          <div><h3>Original</h3><pre id="original-text" tabindex="0"></pre></div>
-          <div><h3>Draft</h3><pre id="draft-text" tabindex="0"></pre></div>
+          <div><h3>Original — removed text is marked</h3><div id="original-text" class="source diff-pane" tabindex="0" aria-label="Original text, removed spans marked"></div></div>
+          <div><h3>Draft — added text is marked</h3><div id="draft-text" class="source diff-pane" tabindex="0" aria-label="Draft text, added spans marked"></div></div>
         </div>
+        <h3>Meaning check</h3>
+        <div id="semantic-summary" class="muted"></div>
         <h3>Preservation check</h3>
         <div id="preservation-summary" class="muted"></div>
         <ul id="preservation-list" class="finding-list"></ul>
@@ -213,6 +252,11 @@
   let abortController = null;
   let currentDraft = "";
   let accepted = false;
+  let draftMatchCanAct = false;
+  let currentVerification = null;
+  let lastDiffMap = [];
+  const PACKS_KEY = "pld_packs_v1";
+  const MAX_PACK_BYTES = 50000;
 
   $("token").value = sessionStorage.getItem("pld_token") || "";
   $("token").addEventListener("input", (e) => {
@@ -271,6 +315,52 @@
       $("conformance-note").textContent = "Rulesets could not be loaded: " + err.message;
     }
   }
+  async function loadProfiles() {
+    try {
+      const data = await api("/v1/profiles");
+      const select = $("profile");
+      clearNode(select);
+      const none = document.createElement("option");
+      none.value = "";
+      none.textContent = "None (default scoring)";
+      none.dataset.presets = "{}";
+      select.appendChild(none);
+      (data.profiles || []).forEach((profile) => {
+        const option = document.createElement("option");
+        option.value = profile.ref || profile.id;
+        option.textContent = profile.id + " @" + profile.version + " — " + profile.base_ruleset;
+        option.dataset.presets = JSON.stringify(profile.audience_presets || {});
+        select.appendChild(option);
+      });
+      updateAudiencePresets();
+    } catch (err) {
+      // Profiles are optional; the default desk still works when they are unavailable.
+    }
+  }
+  function updateAudiencePresets() {
+    const profileSelect = $("profile");
+    const option = profileSelect.options[profileSelect.selectedIndex];
+    const select = $("audience-preset");
+    const previous = select.value;
+    clearNode(select);
+    const none = document.createElement("option");
+    none.value = "";
+    none.textContent = "None (use free text)";
+    select.appendChild(none);
+    let presets = {};
+    if (option && option.dataset && option.dataset.presets) {
+      try { presets = JSON.parse(option.dataset.presets); } catch (err) { presets = {}; }
+    }
+    Object.keys(presets).forEach((key) => {
+      const preset = presets[key];
+      const item = document.createElement("option");
+      item.value = key;
+      item.textContent = key + (preset && preset.version ? " @" + preset.version : "");
+      select.appendChild(item);
+    });
+    if (Array.from(select.options).some((item) => item.value === previous)) select.value = previous;
+  }
+  $("profile").addEventListener("change", updateAudiencePresets);
   function updateConformance() {
     const select = $("ruleset");
     const option = select.options[select.selectedIndex];
@@ -304,6 +394,8 @@
     if ($("ruleset").value) body.ruleset = $("ruleset").value;
     if ($("bar").value !== "") body.bar = Number($("bar").value);
     if ($("language-override").checked) body.language_override = true;
+    if ($("profile").value) body.profile = $("profile").value;
+    if ($("audience-preset").value) body.audience_preset = $("audience-preset").value;
     if (includeImprove) {
       body.mode = $("mode").value;
       body.audience = $("audience").value;
@@ -321,13 +413,13 @@
     if (busy) {
       ["accept-btn", "copy-btn", "download-btn", "review-confirm"].forEach((id) => { if ($(id)) $(id).disabled = true; });
     } else {
-      $("review-confirm").disabled = $("rewrite-panel").classList.contains("hidden");
+      $("review-confirm").disabled = $("rewrite-panel").classList.contains("hidden") || !draftMatchCanAct;
       syncActionButtons();
     }
     $("cancel-btn").disabled = !busy;
   }
   function reviewConfirmed() {
-    return !$("rewrite-panel").classList.contains("hidden") && $("review-confirm").checked && Boolean(currentDraft);
+    return !$("rewrite-panel").classList.contains("hidden") && $("review-confirm").checked && Boolean(currentDraft) && draftMatchCanAct;
   }
   function syncActionButtons() {
     const ready = reviewConfirmed();
@@ -351,6 +443,261 @@
     }
   }
 
+  function verificationLabel(verification, preservation, isScoreOnly) {
+    if (isScoreOnly) return "Score only — not a rewrite check";
+    if (!verification) return "Meaning not checked";
+    if (verification.contract_version !== "1.0") return "Unsupported verification contract: " + verification.contract_version;
+    const form = (verification.form_checks || {}).status || "unverified";
+    if (form === "not_applicable") return "Not applicable";
+    if (form === "rejected") return "Form checks rejected";
+    if (form === "needs_review") return "Form checks need review";
+    if (form === "unverified") return "Form checks could not run";
+    const semantic = verification.semantic_equivalence || {};
+    if (semantic.status === "advisory") {
+      if (semantic.flagged) return "Form checks passed; meaning needs review";
+      if (semantic.clean_summary_allowed) return "Form checks passed; no contradiction found by this model";
+      return "Form checks passed; meaning partially checked";
+    }
+    return "Form checks passed; meaning not checked";
+  }
+  function semanticSummary(semantic) {
+    if (!semantic) return "No semantic check ran.";
+    if (semantic.status === "not_checked") return "Semantic check not run (" + (semantic.reason_code || "disabled") + "). Meaning is not verified.";
+    if (semantic.status === "unavailable") return "Semantic check unavailable (" + (semantic.reason_code || "unavailable") + "). Meaning is not verified.";
+    const parts = [
+      "Model " + (semantic.model || "unknown") + (semantic.revision ? " @ " + semantic.revision : ""),
+      "endpoint scope " + (semantic.endpoint_scope || "unknown"),
+      "pairs checked " + (semantic.pairs_checked || 0),
+      "flagged " + (semantic.flagged || 0),
+      "unassessed " + (semantic.unassessed || 0),
+      "sentence coverage " + Math.round((semantic.sentence_coverage || 0) * 100) + "%"
+    ];
+    if (semantic.display_text) parts.push(semantic.display_text);
+    return "Advisory: " + parts.join("; ") + ".";
+  }
+  function appendText(el, value) {
+    if (!value) return;
+    el.appendChild(document.createTextNode(value));
+  }
+  function diffTokens(value) {
+    return value.match(/\s+|[^\s]+/g) || [];
+  }
+  function diffOps(a, b) {
+    const n = a.length, m = b.length;
+    if (n * m > 1500000) {
+      const ops = [];
+      if (a.length) ops.push({type: "del", text: a.join("")});
+      if (b.length) ops.push({type: "ins", text: b.join("")});
+      return ops;
+    }
+    const dp = Array.from({length: n + 1}, () => new Uint32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    const ops = [];
+    let i = 0, j = 0;
+    while (i < n || j < m) {
+      if (i < n && j < m && a[i] === b[j]) {
+        const last = ops[ops.length - 1];
+        if (last && last.type === "equal") last.text += a[i];
+        else ops.push({type: "equal", text: a[i]});
+        i++; j++;
+      } else if (j >= m || (i < n && dp[i + 1][j] >= dp[i][j + 1])) {
+        const last = ops[ops.length - 1];
+        if (last && last.type === "del") last.text += a[i];
+        else ops.push({type: "del", text: a[i]});
+        i++;
+      } else {
+        const last = ops[ops.length - 1];
+        if (last && last.type === "ins") last.text += b[j];
+        else ops.push({type: "ins", text: b[j]});
+        j++;
+      }
+    }
+    return ops;
+  }
+  function renderDiff(original, draft) {
+    const originalEl = $("original-text");
+    const draftEl = $("draft-text");
+    clearNode(originalEl);
+    clearNode(draftEl);
+    const ops = diffOps(diffTokens(original), diffTokens(draft));
+    let removed = 0, added = 0;
+    lastDiffMap = [];
+    let originalOffset = 0, draftOffset = 0;
+    ops.forEach((op) => {
+      if (op.type === "equal") {
+        const span = document.createElement("span");
+        span.dataset.draftStart = String(draftOffset);
+        span.dataset.draftEnd = String(draftOffset + op.text.length);
+        span.textContent = op.text;
+        draftEl.appendChild(span);
+        appendText(originalEl, op.text);
+        lastDiffMap.push({
+          originalStart: originalOffset, originalEnd: originalOffset + op.text.length,
+          draftStart: draftOffset, draftEnd: draftOffset + op.text.length
+        });
+        originalOffset += op.text.length;
+        draftOffset += op.text.length;
+        return;
+      }
+      if (op.type === "del") {
+        const node = document.createElement("del");
+        node.className = "diff-del";
+        const label = document.createElement("span");
+        label.className = "sr-only";
+        label.textContent = "Removed: ";
+        node.appendChild(label);
+        node.appendChild(document.createTextNode(op.text));
+        originalEl.appendChild(node);
+        originalOffset += op.text.length;
+        removed++;
+        return;
+      }
+      const node = document.createElement("ins");
+      node.className = "diff-ins";
+      node.dataset.draftStart = String(draftOffset);
+      node.dataset.draftEnd = String(draftOffset + op.text.length);
+      const label = document.createElement("span");
+      label.className = "sr-only";
+      label.textContent = "Added: ";
+      node.appendChild(label);
+      node.appendChild(document.createTextNode(op.text));
+      draftEl.appendChild(node);
+      draftOffset += op.text.length;
+      added++;
+    });
+    $("diff-summary").textContent = "Diff: " + removed + " removed span(s), " + added + " added span(s). Removed text is struck through and labelled; added text is underlined and labelled.";
+  }
+  function focusFinding(finding) {
+    const start = Number(finding.start);
+    const end = Number(finding.end);
+    const marks = Array.from($("highlighted").querySelectorAll("mark"));
+    const target = marks.find((mark) => {
+      const mstart = Number(mark.dataset.start), mend = Number(mark.dataset.end);
+      return Number.isFinite(mstart) && Number.isFinite(mend) && mstart < end && mend > start;
+    });
+    marks.forEach((mark) => mark.classList.remove("focus-flash"));
+    if (target) {
+      target.classList.add("focus-flash");
+      target.scrollIntoView({block: "nearest", inline: "nearest"});
+      target.setAttribute("tabindex", "-1");
+      target.focus({preventScroll: true});
+    } else {
+      $("highlighted").focus();
+    }
+    const status = $("finding-draft-status");
+    if (!$("rewrite-panel").classList.contains("hidden")) {
+      const evidence = finding.evidence || "";
+      const segment = lastDiffMap.find((item) =>
+        Number.isFinite(start) && Number.isFinite(end) &&
+        item.originalStart <= start && item.originalEnd >= end &&
+        currentDraft.slice(item.draftStart + (start - item.originalStart), item.draftStart + (end - item.originalStart)) === evidence
+      );
+      if (segment && evidence) {
+        const draftStart = segment.draftStart + (start - segment.originalStart);
+        const draftEnd = draftStart + evidence.length;
+        const draftNodes = Array.from($("draft-text").querySelectorAll("[data-draft-start]"));
+        draftNodes.forEach((node) => { node.classList.remove("focus-flash"); node.removeAttribute("tabindex"); });
+        const targetNode = draftNodes.find((node) => {
+          const dstart = Number(node.dataset.draftStart), dend = Number(node.dataset.draftEnd);
+          return Number.isFinite(dstart) && Number.isFinite(dend) && dstart < draftEnd && dend > draftStart;
+        });
+        if (targetNode) {
+          targetNode.classList.add("focus-flash");
+          targetNode.setAttribute("tabindex", "-1");
+          targetNode.scrollIntoView({block: "nearest", inline: "nearest"});
+          targetNode.focus({preventScroll: true});
+        } else {
+          $("draft-text").focus({preventScroll: true});
+        }
+        status.textContent = "Finding " + (finding.rule || "") + " appears in the draft at character " + draftStart + ".";
+      } else {
+        status.textContent = "Finding " + (finding.rule || "") + " is not present in the draft.";
+      }
+    } else {
+      status.textContent = "Finding " + (finding.rule || "") + " focused in the source.";
+    }
+  }
+  function validatePack(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const name = typeof raw.name === "string" ? raw.name.trim() : "";
+    if (!name || name.length > 100) return null;
+    const pack = {name: name, glossary: {}, protected_terms: [], audience_preset: ""};
+    if (raw.glossary != null) {
+      if (typeof raw.glossary !== "object" || Array.isArray(raw.glossary)) return null;
+      const entries = Object.entries(raw.glossary);
+      if (entries.length > 100) return null;
+      for (const [term, definition] of entries) {
+        if (typeof term !== "string" || typeof definition !== "string") return null;
+        if (!term.trim() || !definition.trim() || term.length > 200 || definition.length > 200) return null;
+        pack.glossary[term] = definition;
+      }
+    }
+    if (raw.protected_terms != null) {
+      if (!Array.isArray(raw.protected_terms) || raw.protected_terms.length > 200) return null;
+      for (const item of raw.protected_terms) {
+        if (typeof item !== "string" || !item.trim() || item.length > 200) return null;
+        pack.protected_terms.push(item);
+      }
+    }
+    if (raw.audience_preset != null) {
+      if (typeof raw.audience_preset !== "string" || raw.audience_preset.length > 100) return null;
+      pack.audience_preset = raw.audience_preset;
+    }
+    if (JSON.stringify(pack).length > MAX_PACK_BYTES) return null;
+    return pack;
+  }
+  function loadPacks() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(PACKS_KEY) || "[]");
+      if (!Array.isArray(parsed)) return [];
+      return parsed.map(validatePack).filter(Boolean);
+    } catch (err) { return []; }
+  }
+  function savePacks(packs) {
+    try { localStorage.setItem(PACKS_KEY, JSON.stringify(packs)); return true; }
+    catch (err) { return false; }
+  }
+  function renderPacks() {
+    const list = $("pack-list");
+    clearNode(list);
+    loadPacks().forEach((pack, index) => {
+      const li = document.createElement("li");
+      const name = document.createElement("strong");
+      name.textContent = pack.name;
+      li.appendChild(name);
+      const use = document.createElement("button");
+      use.type = "button";
+      use.className = "link-button";
+      use.textContent = "Use pack";
+      use.addEventListener("click", () => {
+        $("protected-terms").value = pack.protected_terms.join("\n");
+        $("glossary").value = Object.entries(pack.glossary).map(([term, def]) => term + ": " + def).join("\n");
+        if (pack.audience_preset) {
+          const select = $("audience-preset");
+          if (Array.from(select.options).some((item) => item.value === pack.audience_preset)) select.value = pack.audience_preset;
+        }
+        status("Applied pack " + pack.name + ".", false);
+      });
+      li.appendChild(use);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "link-button";
+      remove.textContent = "Remove";
+      remove.addEventListener("click", () => {
+        const packs = loadPacks();
+        packs.splice(index, 1);
+        savePacks(packs);
+        renderPacks();
+        status("Removed pack " + pack.name + ".", false);
+      });
+      li.appendChild(remove);
+      list.appendChild(li);
+    });
+  }
   function renderSegments(textValue, findings) {
     const container = $("highlighted");
     clearNode(container);
@@ -369,6 +716,8 @@
       if (active.length) {
         node.className = active.some((s) => s.severity === "high") ? "high" : "";
         node.title = active.map((s) => s.rule + ": " + (s.title || "")).join("; ");
+        node.dataset.start = String(start);
+        node.dataset.end = String(end);
       }
       container.appendChild(node);
     }
@@ -381,10 +730,33 @@
     const passed = data.passed;
     text($("m-outcome"), passed === true ? "Pass" : passed === false ? "Below bar" : "Exempt / not scored");
     const preservation = data.preservation || null;
-    const pstatus = preservation ? preservation.status : (data.exempt ? "exempt" : "score");
-    text($("m-preserved"), pstatus.replace("_", " "));
+    const verification = data.verification || null;
+    currentVerification = verification;
+    const semantic = data.semantic_equivalence || (verification && verification.semantic_equivalence) || null;
+    text($("m-preserved"), verificationLabel(verification, preservation, !isImprove));
+    text($("verification-notice"), isImprove
+      ? "Verification: " + verificationLabel(verification, preservation, false) + ". " + semanticSummary(semantic)
+      : "Score reports mechanical rules only. No rewrite verification ran.");
     const scope = data.conformance || null;
     text($("conformance-box"), scope ? (scope.standard + " — " + scope.limits + " Excluded: " + (scope.excluded || []).join(" ")) : "");
+    let profileText = "";
+    if (data.profile) {
+      const overrides = (data.profile.overrides || []).map((item) => typeof item === "string" ? item : (item.rule || item.name || JSON.stringify(item))).join(", ");
+      profileText = "Profile: " + (data.profile.id || "") + (data.profile.version ? " @" + data.profile.version : "") + (overrides ? " — overrides: " + overrides : " — no scoring overrides");
+    }
+    if (data.audience_preset) profileText += (profileText ? " | " : "") + "Audience preset: " + (data.audience_preset.id || "custom");
+    if (data.base_result && data.profile) profileText += " | Base score: " + data.base_result.score;
+    text($("profile-box"), profileText);
+    const provenance = data.provenance || {};
+    if (isImprove) {
+      text($("m-model"), provenance.model || "—");
+      text($("m-rounds"), data.rounds == null ? "—" : data.rounds);
+      text($("m-time"), provenance.elapsed_ms == null ? "—" : (provenance.elapsed_ms + " ms"));
+      const usage = provenance.usage || null;
+      text($("m-tokens"), usage && usage.total_tokens != null ? usage.total_tokens : "—");
+    } else {
+      ["m-model", "m-rounds", "m-time", "m-tokens"].forEach((id) => text($(id), "—"));
+    }
     const findings = data.findings || data.findings_original || data.findings_remaining || [];
     renderSegments($("document").value, findings);
     const list = $("finding-list");
@@ -416,6 +788,18 @@
         sug.textContent = "Suggestion: " + finding.suggestion;
         li.appendChild(sug);
       }
+      if (Number.isInteger(finding.start) && Number.isInteger(finding.end)) {
+        const actions = document.createElement("div");
+        actions.className = "finding-actions";
+        const show = document.createElement("button");
+        show.type = "button";
+        show.className = "link-button";
+        show.textContent = "Show in source";
+        show.setAttribute("aria-label", "Show finding " + (finding.rule || "") + " in source");
+        show.addEventListener("click", () => focusFinding(finding));
+        actions.appendChild(show);
+        li.appendChild(actions);
+      }
       list.appendChild(li);
     });
     const excluded = $("excluded-list");
@@ -443,24 +827,27 @@
       currentDraft = data.text || "";
       accepted = false;
       $("review-confirm").checked = false;
-      $("review-confirm").disabled = false;
-      text($("original-text"), $("document").value);
-      text($("draft-text"), currentDraft);
       const statusValue = preservation ? preservation.status : "unverified";
+      const formStatus = verification && verification.form_checks ? verification.form_checks.status : statusValue;
+      draftMatchCanAct = formStatus === "verified";
+      $("review-confirm").disabled = !draftMatchCanAct;
+      renderDiff($("document").value, currentDraft);
+      text($("semantic-summary"), semanticSummary(semantic));
+      text($("finding-draft-status"), "");
       const draftBanner = $("draft-banner");
       const incomplete = data.complete === false;
-      if (statusValue !== "verified" || incomplete || data.passed !== true) {
-        draftBanner.classList.remove("hidden");
-        let label = "Draft — review required.";
-        if (statusValue === "rejected") label = "Rejected — do not use this draft.";
-        else if (statusValue === "unverified") label = "Unverified draft — the preservation check did not run.";
-        else if (statusValue === "needs_review") label = "Draft — preservation needs review.";
-        else if (incomplete) label = "Partial draft — the request did not complete.";
-        text($("draft-label"), label);
-        text($("draft-reason"), "Review the diff and warnings before accepting or copying.");
-      } else {
-        draftBanner.classList.add("hidden");
-      }
+      draftBanner.classList.remove("hidden");
+      let label = "Form checks passed; meaning not checked.";
+      if (formStatus === "rejected") label = "Rejected — do not use this draft.";
+      else if (formStatus === "unverified") label = "Unverified draft — the preservation check did not run.";
+      else if (formStatus === "needs_review") label = "Draft — form checks need review.";
+      else if (formStatus === "not_applicable") label = "Not applicable — no rewrite check ran.";
+      else if (semantic && semantic.status === "advisory" && semantic.flagged) label = "Form checks passed; meaning needs review.";
+      else if (semantic && semantic.status === "advisory" && semantic.clean_summary_allowed) label = "Form checks passed; no contradiction found by this model.";
+      else if (semantic && semantic.status === "advisory") label = "Form checks passed; meaning partially checked.";
+      if (incomplete) label = "Partial draft — the request did not complete.";
+      text($("draft-label"), label);
+      text($("draft-reason"), "Review the marked diff and warnings. Form checks do not prove meaning is unchanged.");
       const pbox = $("preservation-summary");
       if (preservation) {
         text(pbox, "Status: " + preservation.status + ". Checks run: " + (preservation.checks || []).join(", ") + ".");
@@ -491,6 +878,7 @@
     } else {
       rewritePanel.classList.add("hidden");
       currentDraft = "";
+      draftMatchCanAct = false;
       $("review-confirm").checked = false;
       $("review-confirm").disabled = true;
     }
@@ -542,7 +930,49 @@
     link.remove();
     URL.revokeObjectURL(url);
   });
+  $("save-pack-btn").addEventListener("click", () => {
+    const existing = loadPacks();
+    const name = window.prompt("Pack name", "Pack " + (existing.length + 1));
+    if (!name) return;
+    const pack = validatePack({
+      name: name,
+      protected_terms: readList($("protected-terms").value),
+      glossary: readGlossary($("glossary").value),
+      audience_preset: $("audience-preset").value || ""
+    });
+    if (!pack) { text($("pack-status"), "Pack is invalid or too large."); return; }
+    existing.push(pack);
+    if (!savePacks(existing)) { text($("pack-status"), "Browser storage refused the pack."); return; }
+    renderPacks();
+    text($("pack-status"), "Saved " + pack.name + " in this browser.");
+  });
+  $("import-pack-file").addEventListener("change", (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (file.size > MAX_PACK_BYTES) { text($("pack-status"), "Pack file is too large."); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      let parsed = null;
+      try { parsed = JSON.parse(String(reader.result || "")); } catch (err) { parsed = null; }
+      const pack = validatePack(parsed);
+      if (!pack) { text($("pack-status"), "Pack JSON is invalid."); return; }
+      const packs = loadPacks();
+      packs.push(pack);
+      if (!savePacks(packs)) { text($("pack-status"), "Browser storage refused the pack."); return; }
+      renderPacks();
+      text($("pack-status"), "Imported " + pack.name + ".");
+    };
+    reader.onerror = () => text($("pack-status"), "The pack file could not be read.");
+    reader.readAsText(file);
+  });
+  $("clear-packs-btn").addEventListener("click", () => {
+    try { localStorage.removeItem(PACKS_KEY); } catch (err) {}
+    renderPacks();
+    text($("pack-status"), "Cleared saved packs.");
+  });
   loadRulesets();
+  loadProfiles();
+  renderPacks();
 })();
 </script>
 </body>

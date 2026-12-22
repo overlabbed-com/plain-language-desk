@@ -114,6 +114,10 @@ async def _score_paths(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    if raw_args and raw_args[0] == "eval":
+        from .evals import main as eval_main
+        return eval_main(raw_args[1:])
     parser = argparse.ArgumentParser(prog="plain-language-desk", description="Score prose locally and gate CI.")
     sub = parser.add_subparsers(dest="command", required=True)
     score = sub.add_parser("score", help="score files or directories")

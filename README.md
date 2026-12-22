@@ -2,8 +2,9 @@
 
 The desk scores prose against a chosen plain-language ruleset. It returns
 explainable findings and can produce a draft rewrite through an
-OpenAI-compatible model. The rewrite must pass a deterministic preservation
-check before the desk calls it verified.
+OpenAI-compatible model. The rewrite must pass deterministic form checks before
+the desk marks those form checks verified. Form checks do not prove meaning is
+unchanged; every rewrite response says so explicitly.
 
 The service has a versioned HTTP API under `/v1`, an MCP surface at `/mcp`,
 and an optional browser desk at `/` and `/desk`. The browser desk is off by
@@ -78,10 +79,36 @@ paths `/score` and `/improve` remain aliases of the versioned routes.
 | `POST /v1/score/batch` | Score up to a configured number of documents and return per-document reports plus median and below-bar count. |
 | `GET /v1/rulesets` | List installed rulesets, languages, modes, defaults, integrity status, and conformance scope. |
 | `GET /v1/rulesets/{id}` | Return one ruleset and its rule catalog. |
+| `GET /v1/profiles` | List installed versioned domain profiles and their audience presets. |
+| `GET /v1/profiles/{id}` | Return one domain profile, its overrides, and its audience presets. |
 | `GET /healthz`, `GET /ping` | Liveness probes. They stay cheap and open. |
 | `GET /readyz` | Readiness: ruleset, scorer, scratch space, auth configuration, and model configuration. |
 | `GET /metrics` | Prometheus metrics. Requires auth when tokens are configured. |
 | `POST /mcp` | Native MCP tools `score_prose`, `improve_prose`, and `list_rulesets`. |
+
+### Verification and rewrite responses
+
+`POST /v1/improve` keeps deterministic form preservation separate from
+meaning checks. Every rewrite response includes:
+
+- `verification.contract_version` (`1.0`), so clients can detect the new contract.
+- `verification.form_checks`: status (`verified`, `needs_review`, `rejected`,
+  `unverified`, `not_applicable`) and the checks that ran.
+- `verification.semantic_equivalence`: status (`not_checked`, `advisory`, or
+  `unavailable`), advisory flag, counts, and model details when an advisory
+  check ran. `not_checked` and `unavailable` carry zero counts and a reason.
+- `meaning_verified: false` and `preservation.meaning_checked: false`.
+
+`preservation.status="verified"` now means only "form checks passed". Before
+this change it could read as "meaning is safe". Both old and new fields stay
+for at least one minor release. Clients that omit `verification` must treat
+meaning as not checked, and unknown contract versions must render as
+unsupported.
+
+`passed` keeps its split contract. `/v1/score` sets `passed` from `score >= bar`.
+`/v1/improve` sets `passed=true` only when the score meets the bar, form
+checks pass, and the request completed. An exempt rewrite returns
+`passed=null`, `preservation.status="not_applicable"`, and zero executed checks.
 
 Errors use one shape for HTTP and MCP:
 
@@ -124,6 +151,19 @@ Unexpected errors return `internal_error` with no internal details.
 | `BATCH_MAX_DOCUMENTS` | Max documents in one batch request. | `50` |
 | `ALLOW_UNSIGNED_BUNDLES` | Set `1` for development bundles without a signed manifest. | unset |
 | `BUNDLE_TRUSTED_KEYS` | Optional path to a trusted public-key file. | shipped keys |
+| `PROFILES_DIR` | Override the versioned `profiles/` data directory. | shipped `profiles/` |
+| `IMPROVE_MAX_CANDIDATES` | Hard cap on candidate drafts per round (1–4). | `4` |
+| `IMPROVE_MAX_MODEL_CALLS` | Cap on writer calls in one improve request. | `8` |
+| `IMPROVE_COST_CEILING_USD` | Stop candidate generation when reported estimated cost reaches this value. | unset |
+| `RANKING_BASE_URL`, `RANKING_MODEL` | Optional independent critic endpoint; never overrides hard gates. | unset |
+| `SEMANTIC_CHECK_ENABLED` | Set `1` to enable the advisory sentence-pair guard (off by default). | unset |
+| `SEMANTIC_ENDPOINT`, `SEMANTIC_MODEL` | Separate pinned NLI endpoint and model identity. | unset |
+| `SEMANTIC_REVISION`, `SEMANTIC_WEIGHT_HASH`, `SEMANTIC_WEIGHT_LICENSE`, `SEMANTIC_OWNER` | Provenance required before the guard reports advisory results. | unset |
+| `SEMANTIC_TIMEOUT`, `SEMANTIC_MAX_PAIRS`, `SEMANTIC_MAX_PAIR_TOKENS`, `SEMANTIC_MIN_COVERAGE` | Guard bounds and coverage floor. | `10`, `200`, `512`, `1.0` |
+| `GRAMMAR_CHECK_ENABLED` | Set `1` to enable the separate local grammar/terminology pass. | unset |
+| `GRAMMAR_AUTOFIX_ENABLED` | Set `1` with the grammar pass to create re-gated auto-fixed candidates. | unset |
+| `GRAMMAR_LANGUAGETOOL_URL` | Optional local or in-cluster LanguageTool sidecar URL; public endpoints are rejected. | unset |
+| `GRAMMAR_TIMEOUT`, `GRAMMAR_MAX_CHARS` | Grammar pass bounds. | `5`, `100000` |
 
 ## Ruleset bundles
 
@@ -154,6 +194,36 @@ plain-language-desk score README.md --fail-under 80
 The command uses the same scoring engine as the API. It returns non-zero when
 a scored document falls below the threshold. Exempt documents are reported
 separately and do not fail the gate.
+
+## Profiles, optional checks, and evaluation
+
+`GET /v1/profiles` lists the versioned domain profiles in `profiles/`.
+`POST /v1/score` and `POST /v1/improve` accept `profile` and
+`audience_preset` selectors. No profile keeps the original pre-profile
+scoring fields byte-identical. A selected profile returns its overrides and
+the unchanged `base_result` beside the selected result. Request-level
+`protected_terms` and `glossary` remain rewrite-only inputs.
+
+The semantic guard and grammar pass are off by default. Missing tools,
+misconfiguration, timeouts, and content limits return `unavailable` or
+`not_checked`; they never set `passed=true` or `meaning_verified=true`.
+See `docs/OBSERVABILITY.md` for metrics and alerts, and
+`docs/ACCESSIBILITY.md` for the browser review checklist.
+
+Run the offline evaluation corpus replay with:
+
+```sh
+plain-language-desk eval --mode replay
+```
+
+The corpus manifest, rights information, takedown runbook, and threshold
+file live under `evals/`.
+
+Candidate ranking is recorded as an advisory annotation and does not select
+the winning draft until a recorded live evaluation qualifies it. The replay
+runner is offline and fails closed for live mode. Seed corpus labels are
+deterministic agent-assisted annotations; the datasheet records that origin
+and the human re-annotation step needed before treating them as human authority.
 
 ## Development
 

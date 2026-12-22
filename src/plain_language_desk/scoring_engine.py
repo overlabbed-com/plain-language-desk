@@ -600,6 +600,10 @@ ISO_ACRO_WHITELIST = {
 }
 ROMAN = {"II", "III", "IV", "VI", "VII", "VIII", "IX", "XI", "XII"}
 ACRO_RE = re.compile(r"\b[A-Z][A-Z0-9]{1,7}s?\b")
+DOMAIN_IDENTIFIER_RE = re.compile(
+    r"\b(?:ATT&CK|T\d{4}(?:\.\d{3})?|CVE-\d{4}-\d{4,}|CWE-\d+|"
+    r"CVSS(?::\d+(?:\.\d+)?)?|TLP:[A-Z]+)\b"
+)
 ABBREV = _ABBREV
 IRREGULAR_PARTICIPLES = {
     "done", "made", "given", "taken", "seen", "known", "written", "shown",
@@ -784,6 +788,8 @@ class EngineConfig:
     bar: int = 80
     exempt_below_words: int = 50
     acronym_whitelist: frozenset[str] = field(default_factory=frozenset)
+    domain_identifiers: bool = False
+    passive_ratio_thresholds: tuple[float, float] = (0.10, 0.25)
 
 
 class ScoringEngine:
@@ -872,6 +878,8 @@ class ScoringEngine:
         cursor = 0
         for sentence in self.sentences:
             masked = sentence.masked if qualifiers_masked else sentence.text
+            if self.config.domain_identifiers:
+                masked = DOMAIN_IDENTIFIER_RE.sub(lambda match: " " * len(match.group(0)), masked)
             if global_parts:
                 global_parts.append(" ")
                 cursor += 1
@@ -1024,10 +1032,11 @@ class ScoringEngine:
                 passive += 1
                 self.add_sentence("WS-03", 0, sentence, "passive candidate")
         ratio = passive / len(sents)
-        if ratio > 0.25:
-            self.add_sentence("WS-03", 20, sents[0], f"passive ratio {ratio:.0%} over 25%")
-        elif ratio > 0.10:
-            self.add_sentence("WS-03", 10, sents[0], f"passive ratio {ratio:.0%} over 10%")
+        lower, upper = self.config.passive_ratio_thresholds
+        if ratio > upper:
+            self.add_sentence("WS-03", 20, sents[0], f"passive ratio {ratio:.0%} over {upper:.0%}")
+        elif ratio > lower:
+            self.add_sentence("WS-03", 10, sents[0], f"passive ratio {ratio:.0%} over {lower:.0%}")
         for sentence in sents:
             shall_hits = [m for m in re.finditer(r"\bshall\b", sentence.text, re.I)
                           if m.group(0) != "SHALL"]

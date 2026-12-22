@@ -1,0 +1,128 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "99f09afd5b39f2a813533421281db59d2d0d3e7480efd0c3282d9421147abfcb",
+  "expected_by_ruleset": {
+    "asd-ste100": [
+      "STE-01",
+      "STE-03",
+      "STE-06"
+    ],
+    "din-8581": [
+      "DIN-R1"
+    ],
+    "faa-plain-language": [
+      "WS-01a",
+      "WS-01b",
+      "WS-03",
+      "WS-05",
+      "WS-07",
+      "WS-08",
+      "WS-09"
+    ],
+    "iso-24495": [
+      "ISO-R1",
+      "ISO-R3",
+      "ISO-R5",
+      "ISO-R6",
+      "ISO-R7"
+    ]
+  },
+  "expected_criteria": {
+    "clean_positive": false,
+    "critical_false_pass": false,
+    "passes_bar": {
+      "asd-ste100": false,
+      "din-8581": false,
+      "faa-plain-language": false,
+      "iso-24495": false
+    },
+    "preservation_status": "not_applicable"
+  },
+  "expected_findings": [
+    "WS-01a",
+    "WS-01b",
+    "WS-03",
+    "WS-05",
+    "WS-07",
+    "WS-08",
+    "WS-09"
+  ],
+  "item_content_sha256": "99f09afd5b39f2a813533421281db59d2d0d3e7480efd0c3282d9421147abfcb",
+  "item_id": "incident-04",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "During the event, our legacy IPVS load balancers in esams reported processing over 1 million packets per second and sustaining more than 5 million simultaneous connections – both of which we know to be at or beyond the architectural limits of IPVS as we use it.",
+      "content_sha256": "99f09afd5b39f2a813533421281db59d2d0d3e7480efd0c3282d9421147abfcb",
+      "quote": "During the event, our legacy IPVS load balancers in esams reported processing over 1 million packets per second and sustaining more than 5 million simultaneous connections – both of which we know to be at or beyond the architectural limits of IPVS as we use it.",
+      "source_version": "revision 2345734 (2025-09-25T02:31:51Z)",
+      "verdict": "supported"
+    },
+    {
+      "claim": "At the time, our secondary dc (codfw) was handling about 5k rps, or between 1/3rd to 1/4th of the total global appserver traffic, which gave headroom for eqiad to absorb a +33% increase in load when the name was announced.",
+      "content_sha256": "99f09afd5b39f2a813533421281db59d2d0d3e7480efd0c3282d9421147abfcb",
+      "quote": "At the time, our secondary dc (codfw) was handling about 5k rps, or between 1/3rd to 1/4th of the total global appserver traffic, which gave headroom for eqiad to absorb a +33% increase in load when the name was announced.",
+      "source_version": "revision 2345734 (2025-09-25T02:31:51Z)",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 0
+    },
+    "rater_b": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 0
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "99f09afd5b39f2a813533421281db59d2d0d3e7480efd0c3282d9421147abfcb",
+  "source_id": "incident-04",
+  "source_version": "revision 2345734 (2025-09-25T02:31:51Z)",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

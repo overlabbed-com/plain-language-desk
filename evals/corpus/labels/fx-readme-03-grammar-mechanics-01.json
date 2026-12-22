@@ -1,0 +1,128 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "186a00068c8d3626a8844650c8424895254ef97094bd9332939f794d70be3870",
+  "expected_by_ruleset": {
+    "asd-ste100": [
+      "STE-01",
+      "STE-03",
+      "STE-04",
+      "STE-05"
+    ],
+    "din-8581": [
+      "DIN-R1"
+    ],
+    "faa-plain-language": [
+      "WS-01b",
+      "WS-03",
+      "WS-04",
+      "WS-05",
+      "WS-06",
+      "WS-07"
+    ],
+    "iso-24495": [
+      "ISO-R1",
+      "ISO-R3",
+      "ISO-R6"
+    ]
+  },
+  "expected_criteria": {
+    "clean_positive": false,
+    "critical_false_pass": false,
+    "mutation_type": "grammar_mechanics",
+    "passes_bar": {
+      "asd-ste100": true,
+      "din-8581": true,
+      "faa-plain-language": true,
+      "iso-24495": true
+    },
+    "preservation_status": "rejected"
+  },
+  "expected_findings": [
+    "WS-01b",
+    "WS-03",
+    "WS-04",
+    "WS-05",
+    "WS-06",
+    "WS-07"
+  ],
+  "item_content_sha256": "afc7136b7ad99ac646e416a44bdfed9f5bf7b39d0a143044c8d22eb16ad02daa",
+  "item_id": "fx-readme-03-grammar-mechanics-01",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "The team shall utilize the legacy report in order to carry out a review of the very important record.",
+      "content_sha256": "186a00068c8d3626a8844650c8424895254ef97094bd9332939f794d70be3870",
+      "quote": "This repository contains the source of \"The Rust Programming Language\" book.",
+      "source_version": "commit c976903459e37407cfa6964530ea3469957b3549",
+      "verdict": "supported"
+    },
+    {
+      "claim": "So far, we've been doing a larger revision to coincide with [Rust Editions](https://doc.rust-lang.org/edition-guide/).",
+      "content_sha256": "186a00068c8d3626a8844650c8424895254ef97094bd9332939f794d70be3870",
+      "quote": "So far, we've been doing a larger revision to coincide with [Rust Editions](https://doc.rust-lang.org/edition-guide/).",
+      "source_version": "commit c976903459e37407cfa6964530ea3469957b3549",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 2,
+      "defect_present": 1,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "rater_b": {
+      "clarity_ordinal": 2,
+      "defect_present": 1,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "186a00068c8d3626a8844650c8424895254ef97094bd9332939f794d70be3870",
+  "source_id": "readme-03",
+  "source_version": "commit c976903459e37407cfa6964530ea3469957b3549",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}
