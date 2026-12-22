@@ -10,9 +10,49 @@ from zoneinfo import ZoneInfo
 
 ALLOWED_SEVERITIES = {"Critical", "High", "Medium", "Low"}
 ALLOWED_LENSES = {"Internal consistency", "Stated obligations", "External benchmark"}
+EXPECTED_PATH_REQUIREMENTS = {
+    "R-29": "Path 1",
+    "R-30": "Path 2",
+    "R-31": "Path 2",
+    "R-32": "Path 3",
+    "R-33": "Path 4",
+    "R-34": "Path 5",
+    "R-35": "Path 6",
+}
 
 
-def parse_spec(text: str):
+def _strip_fences(text: str) -> str:
+    """Blank fenced code blocks while keeping line structure."""
+    out = []
+    fence = None
+    for line in text.splitlines(keepends=True):
+        bare = line.rstrip("\n")
+        if fence is None:
+            match = re.match(r"^[ ]{0,3}(`{3,}|~{3,})", bare)
+            if match:
+                fence = match.group(1)
+                out.append("\n" if line.endswith("\n") else "")
+                continue
+            out.append(line)
+            continue
+        closing = rf"^[ ]{{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*$"
+        if re.match(closing, bare):
+            fence = None
+        out.append("\n" if line.endswith("\n") else "")
+    return "".join(out)
+
+
+def _substantive_covers(value: str) -> bool:
+    clean = value.strip().strip("`*")
+    if len(clean) < 8 or len(clean.split()) < 3:
+        return False
+    if re.fullmatch(r"(?i)(tbd|todo|n/?a|none|pending|placeholder|<[^>]+>)", clean):
+        return False
+    return not (clean.startswith("<") and clean.endswith(">"))
+
+
+def parse_spec_with_paths(text: str, strict_paths: bool = False):
+    text = _strip_fences(text.replace("\r\n", "\n").replace("\r", "\n"))
     errors = []
 
     gaps = {}
@@ -55,7 +95,7 @@ def parse_spec(text: str):
         if not block_match:
             errors.append(f"{req}: missing requirement section")
             continue
-        block = block_match.group(1)
+        block = _strip_fences(block_match.group(1))
         covers = re.search(r"^\*\*Covers:\*\* ([^\n]+)$", block, re.M)
         if not covers:
             errors.append(f"{req}: missing Covers line")
@@ -66,8 +106,8 @@ def parse_spec(text: str):
                 errors.append(f"{req}: Covers lists no gaps")
         req_block = re.search(r"\*\*Requirements\.\*\*\n(.*?)\*\*Acceptance checks\.\*\*", block, re.S)
         acc_block = re.search(r"\*\*Acceptance checks\.\*\*\n(.*)\Z", block, re.S)
-        req_bullets = re.findall(r"^- .+$", req_block.group(1), re.M) if req_block else []
-        acc_bullets = re.findall(r"^- .+$", acc_block.group(1), re.M) if acc_block else []
+        req_bullets = re.findall(r"^[ ]{0,3}- .+$", req_block.group(1), re.M) if req_block else []
+        acc_bullets = re.findall(r"^[ ]{0,3}- .+$", acc_block.group(1), re.M) if acc_block else []
         if not req_bullets:
             errors.append(f"{req}: no normative requirement bullets")
         if not acc_bullets:
@@ -75,6 +115,51 @@ def parse_spec(text: str):
         for gap in requirements[req]["covers"]:
             if gap not in gaps:
                 errors.append(f"{req}: covers unknown gap {gap}")
+
+    path_requirements = {}
+    for match in re.finditer(
+        r"^#### (R-\d+) — (.*?) \((Path \d)\)[ \t]*$", text, re.M
+    ):
+        req, title, path = match.groups()
+        if req in requirements or req in path_requirements:
+            errors.append(f"duplicate requirement definition: {req}")
+        path_requirements[req] = {"title": title, "path": path}
+
+    for req in path_requirements:
+        block_match = re.search(
+            rf"^#### {re.escape(req)} — .*?\n(.*?)(?=^#### R-\d+ — |^### |\Z)",
+            text,
+            re.M | re.S,
+        )
+        if not block_match:
+            errors.append(f"{req}: missing requirement section")
+            continue
+        block = _strip_fences(block_match.group(1))
+        covers = re.search(r"^\*\*Covers:\*\* ([^\n]+)$", block, re.M)
+        if not covers or not _substantive_covers(covers.group(1)):
+            errors.append(f"{req}: missing Covers line")
+        req_block = re.search(r"\*\*Requirements\.\*\*\n(.*?)\*\*Acceptance checks\.\*\*", block, re.S)
+        acc_block = re.search(r"\*\*Acceptance checks\.\*\*\n(.*)\Z", block, re.S)
+        req_bullets = re.findall(r"^[ ]{0,3}- .+$", req_block.group(1), re.M) if req_block else []
+        acc_bullets = re.findall(r"^[ ]{0,3}- .+$", acc_block.group(1), re.M) if acc_block else []
+        if not req_bullets:
+            errors.append(f"{req}: no normative requirement bullets")
+        if not acc_bullets:
+            errors.append(f"{req}: no acceptance checks")
+
+    for line_number, line in enumerate(text.splitlines(), 1):
+        match = re.match(r"^#### (R-\d+) — ", line)
+        if match and match.group(1) not in requirements and match.group(1) not in path_requirements:
+            errors.append(
+                f"unclassified or malformed requirement heading for {match.group(1)} at line {line_number}"
+            )
+    for req, expected_path in EXPECTED_PATH_REQUIREMENTS.items():
+        if req in path_requirements and path_requirements[req]["path"] != expected_path:
+            errors.append(f"{req}: expected {expected_path}, got {path_requirements[req]['path']}")
+        elif strict_paths and req not in path_requirements:
+            errors.append(f"missing paths-forward requirement: {req}")
+    for req in sorted(set(path_requirements) - set(EXPECTED_PATH_REQUIREMENTS)):
+        errors.append(f"unexpected paths-forward requirement: {req}")
 
     idx_start = text.find("### Risk-ordered gap index")
     idx_end = text.find("### A.", idx_start)
@@ -157,6 +242,13 @@ def parse_spec(text: str):
     for req in unsupported:
         errors.append(f"{req}: no traceability row maps a gap to it")
 
+    return gaps, requirements, matrix, errors, unaddressed, unsupported, path_requirements
+
+
+def parse_spec(text: str):
+    gaps, requirements, matrix, errors, unaddressed, unsupported, _path_requirements = (
+        parse_spec_with_paths(text, strict_paths=False)
+    )
     return gaps, requirements, matrix, errors, unaddressed, unsupported
 
 
@@ -169,6 +261,11 @@ def main() -> int:
         help="specification path",
     )
     parser.add_argument("--log", help="write the coverage result to this file")
+    parser.add_argument(
+        "--require-paths",
+        action="store_true",
+        help="require the exact R-29 through R-35 paths-forward requirements (CI)",
+    )
     args = parser.parse_args()
 
     path = Path(args.spec)
@@ -176,7 +273,9 @@ def main() -> int:
         print(f"FAIL: spec not found: {path}", file=sys.stderr)
         return 1
     text = path.read_text(encoding="utf-8")
-    gaps, requirements, matrix, errors, unaddressed, unsupported = parse_spec(text)
+    gaps, requirements, matrix, errors, unaddressed, unsupported, path_requirements = (
+        parse_spec_with_paths(text, strict_paths=args.require_paths)
+    )
     ok = not errors and not unaddressed and not unsupported
     now = datetime.now(timezone.utc)
     pacific = now.astimezone(ZoneInfo("America/Los_Angeles"))
@@ -191,6 +290,7 @@ def main() -> int:
         f"requirements_defined: {len(requirements)}",
         f"requirements_supported: {len({r for _, refs in matrix.values() for r in refs})}",
         f"requirements_unsupported: {len(unsupported)}",
+        f"paths_forward_requirements_defined: {len(path_requirements)}",
         "errors:",
     ]
     if errors:

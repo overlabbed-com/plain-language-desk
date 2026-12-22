@@ -1,7 +1,8 @@
 # Plain-Language Desk — Gap Analysis and Specification
 
-**Status:** Draft for review
+**Status:** Draft for review — paths forward added 2026-12-21
 **Audit date:** 2026-12-19 15:52 UTC (7:52 a.m. Pacific)
+**Paths-forward review:** 2026-12-21 against commit `dc37b12` (v1.1.0) and the live deployment
 **Baseline:** commit `6065f95` on branch `illegal-penguin`
 **Scope:** the current implementation in this repository. No live cluster or cloud deployment was changed.
 
@@ -548,7 +549,7 @@ The word **MUST** is mandatory for the milestone named in the requirement headin
 - `mode=minimal` MUST require that every changed prose segment maps to a reported finding and that non-prose blocks remain byte-identical. Full mode MAY restructure prose but MUST keep non-prose blocks and link destinations identical unless the caller explicitly requests structural edits.
 - A candidate that fails a hard check MUST be rejected as a round result. It MUST NOT be returned as the accepted final text even if its score is higher.
 - A preservation check that cannot run MUST produce `preservation.status="unverified"` and MUST NOT report `passed=true`. The API MUST NOT claim semantic equivalence it did not check.
-- The response MUST include a `preservation` object with `status` (`verified`, `needs_review`, `rejected`, `unverified`), the checks run, protected items found and retained, dropped or changed items, and warnings. Text with `needs_review` or `unverified` MUST be labelled as draft output.
+- The response MUST include a `preservation` object with `status` (`verified`, `needs_review`, `rejected`, `unverified`, `not_applicable`), the checks run, protected items found and retained, dropped or changed items, and warnings. `verified` requires at least one executed check. `not_applicable` applies to exempt or no-op responses. Text with `needs_review` or `unverified` MUST be labelled as draft output.
 
 **Acceptance checks.**
 - A rewrite that replaces the BAD fixture with `"Use it."` MUST be rejected, with the missing facts, numbers, and obligations listed.
@@ -655,7 +656,7 @@ The word **MUST** is mandatory for the milestone named in the requirement headin
 
 **Requirements.**
 - Effective bar is an integer from 1 through 100. Invalid bundle, environment, or request bars MUST fail as config errors with 503 or 422, never `scoring failed`.
-- Every scored response MUST include `score`, `bar`, `passed` (`score >= bar`), and `band`.
+- Every scored response MUST include `score`, `bar`, `passed`, and `band`. For `/score`, `passed` is `score >= bar`. R-29 defines the additional form and completion conditions for `/improve`.
 - Band definitions are relative to the effective bar. Use `exempt` when score is null. Use `below_bar` when score is below bar. Use `pass` when score is at or above bar and below the green threshold. Use `green` when score is at or above `min(100, max(90, bar))`. Client decisions MUST use `passed`.
 - Per-request `bar` MAY override the bundle bar within 1–100 and MUST be echoed.
 - For an exempt document, `passed` MUST be null and `band` MUST be `exempt`.
@@ -663,7 +664,7 @@ The word **MUST** is mandatory for the milestone named in the requirement headin
 **Acceptance checks.**
 - With `BAR=90` and score 89, `passed=false` and band is `below_bar`.
 - `BAR=0`, `BAR=101`, `BAR=abc`, and a non-integer bundle bar all fail cleanly.
-- `/score` and `/improve` report the same bar semantics for the same input.
+- `/score` and `/improve` report the same bar and band semantics for the same input; R-29 defines the form-check and completion conditions for `/improve`.
 
 #### R-09 — Deterministic responses, identifiers, and source locations (Gate 0)
 
@@ -1101,8 +1102,9 @@ No calendar estimates are used. Gates are ordered by user risk and each one has 
 
 - No user accounts, billing, or server-side document library in this specification. If added later, they need a separate privacy and data-retention design.
 - No certification of ISO 24495, ASD-STE100, DIN 8581, or FAA compliance. The service reports mechanical rule results and scope limits only.
-- No fine-tuning or hosting of a language model. The service uses operator-configured inference endpoints.
+- No fine-tuning or hosting of a language model. Deterministic local rule engines with no neural model weights may run as isolated tools. Model inference uses operator-configured endpoints.
 - No automatic publishing of rewritten prose. The desk produces drafts for review or explicit client use.
+- Requirements R-29 through R-35 in section 5 add verification disclosure, public evaluation, and opt-in advisory checks. They keep these non-goals.
 
 ### 4.8 Baseline verification record
 
@@ -1122,3 +1124,354 @@ The gap register is grounded in the following observations on 2026-12-19 (UTC/Pa
 - Kustomize probe: rendered manifests contain no `kind: Namespace`.
 
 These observations are evidence for the current snapshot. Once R-27 and R-28 land, this section should be updated with the new baseline rather than kept as current behavior.
+
+---
+
+## 5. Paths forward — quality, evaluation, and usability
+
+### 5.1 Why these paths now
+
+The 2026-12-19 spec defined the contract and closed the release-blocking defects. The 2026-12-21 review checked the live service and the code against the wider goal: prose that is written correctly and fits its topic and reader.
+
+The core is sound. Live readback showed 2/2 ready, image digest `sha256:a6d69cb...`, bar 80, model `deepseek-v4.1-flash`, and the browser desk enabled. The container, error contract, signed rulesets, and form-preservation checks are real. Four limits remain:
+
+- **Form checks are not meaning checks.** The preservation module and the threat model both say the machine cannot prove semantic equivalence. In a scratch probe, 8 of 10 short meaning-changing edits passed as `verified`. A bidirectional DeBERTa natural-language inference (NLI) check flagged all 10 and passed one safe paraphrase. That probe used crafted short pairs and a quantized build of the same model. Treat it as directional evidence, not a benchmark.
+- **The scorer measures surface rules, not full correctness.** A clear 106-word security incident update scored 73. Passive ratio cost 20 points, and unexplained terms cost 7 more. `ATT&CK` split into `ATT` and `CK`. A clear technical runbook scored 90 after one passive condition cost 10. A 92-word sample full of grammar and spelling errors scored 100.
+- **The review UI is thinner than its label.** The page says "Review the diff", but it shows two unhighlighted text blocks. Findings cannot move focus to their source. No browser end-to-end test or accessibility audit lives in the repository.
+- **The desk has no reader-outcome evidence.** Golden files pin mechanical scores. No human-rated corpus measures whether a rewrite keeps meaning, reads correctly, or helps a reader act.
+
+These results do not mean the mechanical rules are wrong. They show that one score answers one question: did the text meet the encoded rules? The six paths below add honesty, measurement, and tested extensions without hiding that limit. They extend R-01 through R-28 and do not replace them.
+
+### 5.2 Path map and order
+
+No calendar estimates are used. Dependencies set the order.
+
+| Path | Requirements | Delivers | Depends on | Order |
+|---|---|---|---|---|
+| 1. Honest verification surface | R-29 | Separate form checks from meaning, and add a true review diff | Existing R-01 and R-22 | First |
+| 2. Public evaluation corpus and scorer | R-30, R-31 | A public, rights-cleared corpus and an authoritative-sample scoring system | None | First, beside path 1; required before paths 3 to 6 |
+| 3. Domain profiles and terms | R-32 | Opt-in audience, genre, and terminology profiles with declared overrides | R-30, R-31 | After path 2 |
+| 4. Advisory semantic guard | R-33 | A sentence-pair meaning check with coverage and abstention | R-30, R-31 | After path 2 |
+| 5. Grammar and terminology pass | R-34 | Separate local grammar, spelling, and terminology findings | R-30, R-31 | After path 2 |
+| 6. Rewrite quality and usability | R-35 | Candidate ranking, reusable packs, and outcome proof | R-31 and baselines for R-32 to R-34 | Last |
+
+#### R-29 — Honest verification contract and review UI (Path 1)
+
+**Covers:** verification honesty and the review workflow promised by R-01 and R-22.
+
+**Requirements.**
+- Every response that includes a rewrite MUST separate deterministic form preservation from semantic verification. Add a `verification` object with `form_checks` and `semantic_equivalence`. Keep the existing `preservation` object for compatibility.
+- Add `verification.contract_version` so clients can feature-detect the new surface. Clients and the UI MUST treat a missing `verification` block as meaning not checked and never as verified. An unknown contract version is shown as unsupported, not verified. Reject client-supplied `verification` or `meaning_verified` fields as reserved.
+- Migration rule: before R-29, `preservation.status="verified"` could read as a confirmed-safe rewrite. Under R-29 it means "form checks passed". Add a parallel `preservation.meaning_checked` boolean, which is false unless a later calibrated semantic check sets it. Keep both fields for at least one minor release. A changelog entry and the API docs MUST name the changed meaning in the same pull request.
+- `preservation.status="verified"` MUST mean "form checks passed". The API docs, response text, and UI MUST say that meaning was not checked unless an advisory semantic check ran. Even with an advisory check, no label may read as proof of semantic equivalence.
+- R-29 amends R-08 and R-01 for rewrites. `/score` keeps `passed = score >= bar`. `/improve` sets `passed=true` only when `score >= bar`, `complete=true`, and `verification.form_checks.status="verified"`. An exempt `/improve` response returns `passed=null`, `preservation.status="not_applicable"`, an empty check list, and `verification.form_checks.status="not_applicable"`.
+- Every rewrite response MUST include `meaning_verified: false` until a later spec defines a verified meaning state. No existing check may set it to true.
+- The browser desk MUST show a true diff, not two plain text blocks. Changed spans MUST carry an added, removed, or replaced marker that does not rely on color alone.
+- Activating a finding MUST move focus to its source span. After a rewrite, it MUST move to the matching draft span or state "not present in draft".
+- The review confirmation stays. Accept, Copy, and Download stay disabled until the reviewer confirms they compared the source and draft. Rejected or unverified form checks MUST stay visible before any action.
+- The repository MUST add a browser end-to-end test for paste, score, improve with a fake model, diff review, accept, copy, and download using only the keyboard. Pin a Playwright Chromium version, state the target runtime, and let one bounded infrastructure retry. A harness failure counts as failure, never a skip. Cross-site scripting tests MUST cover source spans, finding evidence, replacement text, model identity, error and unavailable states, and pack import and render.
+- The audit MUST report no critical or serious violations. A short manual checklist MUST cover focus order, visible focus, and status announcements.
+- A response with no semantic check MUST state `semantic_equivalence.status="not_checked"` and a coverage count of 0. A response with an unavailable check MUST state `"unavailable"`. For both states, include only status, `advisory: true`, zero counts, and a reason code. Include model identity and per-pair results only when status is `advisory`.
+
+**Acceptance checks.**
+- A form-verified rewrite returns `verification.form_checks.status="verified"`, `verification.semantic_equivalence.status="not_checked"`, and `meaning_verified=false`. The UI reads "Form checks passed; meaning not checked".
+- A response without `verification` renders as meaning not checked in the UI and in the client example. A client-supplied `meaning_verified` request field is rejected.
+- A changelog entry and updated API docs name the changed `preservation.status` meaning and `verification.contract_version` in the same pull request.
+- The browser cross-site scripting tests cover every new render surface and pack rendering; a missing browser harness returns failure, not a skip.
+- An exempt `/improve` response returns `passed=null`, `preservation.status="not_applicable"`, and zero executed form checks; it never reports `verified`.
+- An incomplete rewrite or a rewrite with `needs_review` or `unverified` form checks returns `passed=false`, even when its score meets the bar.
+- A rejected form check still blocks `passed=true`, Accept, Copy, and Download, and shows the rejection reason.
+- The browser test passes using the keyboard only, and the accessibility audit has no critical or serious violations.
+- The UI marks changed spans with text or symbols, not color alone, and a finding activation moves focus to the source span.
+
+#### R-30 — Publicly sourced authoritative evaluation corpus (Path 2)
+
+**Covers:** a public evaluation set that can serve as authoritative samples for quality, correctness, and usability scoring.
+
+**Requirements.**
+- The repository MUST include a versioned evaluation corpus under `evals/corpus/` with a machine-readable `manifest.json`, snapshots, human labels, and `ATTRIBUTIONS.md`.
+- The initial corpus MUST contain at least 60 documents across six genres: incident updates, security briefings, technical runbooks, architecture or reference docs, README or API docs, and general plain-language guidance. The target is 120 documents, with 20 per genre.
+- Every sample MUST come from a publicly accessible source. The manifest record MUST include the stable `id`, title, publisher, canonical URL, source version (tag, commit, release, or publication date), retrieval date in UTC, licence name and URL, attribution text, and rights tier. A `snapshot` item MUST also record language, genre, audience, authority role, split, labels path, label file hash (`SHA-256`), raw content hash (`SHA-256`), normalized hash, transform version, and transform code hash when normalization runs. Commit the raw snapshot bytes. A `link_only` item records only metadata and expected hash.
+- The loader MUST enforce three rights tiers:
+  - `snapshot`: the licence permits redistribution with attribution and allows derivative works for fixtures and short quotes. Examples include public domain, Creative Commons Attribution (`CC BY`), `CC BY-SA`, `MIT`, `Apache-2.0`, `BSD`, `PSF-2.0`, or a named royalty-free data licence. Verify the licence for the exact source file at the pinned commit. Commit the snapshot with the licence text or URL and attribution. Track share-alike and notice duties per item. Only `snapshot` items with derivative rights may be parents for derived fixtures, committed quotes, or gated metrics.
+  - `link_only`: the licence is a known noncommercial or no-derivatives licence. Store only metadata, canonical URL, version, and expected hash. Store no labels file, no material-claim verdicts, no exact quotes, and no derived mutations. Never commit the full text, and never include the item in gated metrics. The loader marks it `not_assessed`. An operator local copy does not grant derivative rights.
+  - `excluded`: unclear or unknown rights, private, internal, embargoed, or personal data. The loader MUST reject such entries.
+- A sample is authoritative for its own snapshot: its exact identifiers, versions, commands, terms, numbers, and claims. It is not universal style truth. It is not current fact unless a dated registry snapshot supports the claim.
+- Each `snapshot` item MUST contain only bytes within one confirmed licence scope and MUST record `licensed_scope` in the manifest. A mixed-rights source MUST be split to the cleared excerpt with its own citation, scope label, hash, and attribution, or marked `link_only`. The loader rejects a snapshot with missing or mixed scope.
+- Each source document MUST have one authority role: `clean_positive` (a human-adjudicated clear document), `domain_reference` (authoritative wording or terminology), `defect_base` (source for derived mutations), `rubric_reference` (source for rubric thresholds), or `simplification_pair` (paired references where the licence allows). Only adjudicated `clean_positive` items enter the false-positive rate. Public does not mean clear.
+- Splits MUST follow the whole document and its near-duplicate cluster, never a single sentence. The test split MUST hold at least 20% of each genre. Its manifest hash MUST be pinned. A `test_freeze.json` MUST record the SHA-256 of the test manifest slice, every test label file, every rubric file, and the gate config. Test items and labels MUST stay frozen after first use. Prompts, thresholds, and few-shot examples MUST come from dev and calibration splits only.
+- Derived defect fixtures MUST name their parent sample and mutation type. The parent MUST be a `snapshot` item with derivative rights, and the child MUST inherit the parent's split. Each base document SHOULD yield at least one meaning-changing mutation, one domain-term or acronym lookalike where relevant, and one grammar or mechanics defect. Add benign lookalikes too. Build a mutation as a separate fixture with its own label and label hash; never edit the parent.
+- `ATTRIBUTIONS.md` MUST come from the manifest and MUST fail the check when an entry lacks attribution or a licence URL. A public release is a point of no return for copies already published, forked, mirrored, or absorbed into third-party models. A takedown or correction MUST create a new manifest version, keep a tombstone for the removed sample, rotate exposed canaries, and never rewrite old results. Takedown cannot recall copies outside our control. A short datasheet MUST describe purpose, sources, labels, splits, known gaps, rights, and a corpus owner.
+- Before the first snapshot lands, a takedown and erratum runbook MUST name the corpus owner role, the rights-holder intake route, a target response time, and the corrective pull request path. Store tombstones under `evals/corpus/tombstones/` and rotation records in `evals/corpus/rotations.json`. Canary rotation retires the exposed canary, adds an unseen replacement, and records both hashes and the reason. A takedown updates `test_freeze.json` and follows the R-31 test-rotation rule.
+
+**Acceptance checks.**
+- The manifest loads at least 60 documents, with at least 10 per required genre. Every snapshot entry has a unique identifier, valid source URL, version, licence, rights tier, content hash, split, authority role, labels path, and label hash. A link-only entry carries no labels path, quote, or claim verdict.
+- A test fails when a snapshot hash changes, a snapshot is missing, a label hash changes, a licence or attribution is missing, or an `excluded` item is present.
+- A link-only item reports `not_assessed` and is excluded from every gated metric. It never reads as passed and carries no committed quote, claim verdict, or mutation; the loader rejects any such field.
+- A fixture whose parent is not a derivative-rights snapshot or whose split differs from its parent fails validation.
+- A snapshot with no `licensed_scope` or with mixed rights fails validation. A takedown dry run leaves a tombstone, rotates the exposed canary, updates the freeze file, and invalidates affected baselines.
+- A test proves the test split holds at least 20% of each genre. A test fails when a test item, label file, rubric, or gate config changes after `test_freeze.json` is pinned.
+- The initial corpus has at least one clean positive and one derived meaning-changing fixture per applicable genre, plus a known-bad canary and a known-good lookalike.
+
+#### R-31 — Authoritative-sample evaluation scoring system (Path 2)
+
+**Covers:** an evaluation scoring system that loads public samples and scores the desk against their authoritative labels.
+
+**Requirements.**
+- Add an offline evaluation runner in the repository, exposed as `plain-language-desk eval` (or `python -m plain_language_desk.evals`). It takes a manifest, corpus root, and config file. It MUST NOT change runtime service behavior.
+- The runner MUST call the production scoring and preservation code at the checked-out commit. It MUST also load a pinned reference scorer and preservation module from the pre-registered baseline commit and run both candidate and reference on identical fixtures. It MUST record product version, git commit hash, ruleset and scorer versions, prompt hash, model name and revision in live mode, corpus manifest hash, config hash, reference commit, and start time in UTC.
+- Support two modes:
+  - `replay` is the default and runs in continuous integration (CI) without network or model calls. It runs deterministic scoring and preservation checks on public snapshots and stored rewrite or defect fixtures, compares candidate and reference results to human-adjudicated labels, and checks that label, rubric, and gate-config hashes match `test_freeze.json`.
+  - `live` runs score and improve through the configured model endpoint using pinned model, prompt, and ranking versions. It stores raw outputs and provenance and compares them to labels. A model, prompt, or ranking change MUST carry a recorded live report keyed to its exact hashes before it becomes a default; replay alone cannot qualify a generative change. Live results never replace replay baselines without review.
+- Live acceptance MUST use a pre-registered blinded paired protocol. It needs at least two reviewers independent of the candidate author, randomized order against the incumbent, adjudication, at least 20 assessed pairs per gated slice, and a pre-registered usefulness floor. Zero or fewer than 20 assessed acceptance pairs reports `inconclusive: no promotion`.
+- Each snapshot label file MUST define rubric version, rubric file hash (`SHA-256`), rater count, adjudication status, expected findings or criteria, and a verdict for each material claim: `supported`, `contradicted`, or `not_established`. Each verdict MUST carry the exact source quote, source version, and content hash. A `link_only` item carries no label file, quote, or claim verdict.
+- Two trained, independent raters MUST label the test split and a stratified sample of dev. Raters MUST stay blind to candidate identity and must not score clean positives for a rubric they authored. A third adjudicator who did not author the rubric resolves disagreements. Report inter-rater agreement with confidence intervals using Krippendorff's alpha for ordinal or binary scales, and preserve the original ratings. Any label family used by a CI gate MUST reach at least 0.80 alpha; diagnostic labels need at least 0.67. A label family below its floor is invalid and the runner fails closed.
+- Machine-checkable facts MUST be verified against the named snapshot. These facts include identifiers such as `CVE`, `CWE`, and `ATT&CK`, plus versions, flags, commands, numbers, dates, units, negation, and obligation words. Humans decide ambiguity, conflicting sources, command safety, and currentness. An authoritative sample supplies reference text and expected verdicts; it never proves a rewrite is correct on its own.
+- The report MUST compute these groups, split by genre and ruleset:
+  - clean-positive false positives per 1,000 words and pass rate;
+  - defect detection recall, precision, and F1 against expected rule findings;
+  - critical false-pass rate: in replay, a meaning-changing, fact-dropping, or obligation-changing fixture that the candidate returns as `passed=true` or form-verified, or accepts where the reference rejects. In live mode, only drafts a human accepts as final count as false passes;
+  - semantic guard coverage, flagged count, abstentions, and label agreement when enabled;
+  - grammar and terminology defect recall and false-positive rate when enabled;
+  - rewrite rubric scores and paired differences against the incumbent, with document-cluster bootstrap 95% intervals;
+  - ranker-to-human agreement against human rubric preference labels when ranking is enabled, with a pre-registered floor and at least 20 paired items;
+  - latency, token use, and cost with their denominators.
+- A gated slice MUST have at least 20 assessed test items. A smaller slice reports `inconclusive: no promotion` and cannot drive a gate decision. Per-genre results stay diagnostic until they reach the minimum. Report every excluded or insufficient slice with its count.
+- A takedown or test rotation MUST create a new `test_freeze.json` and invalidate affected baselines. A replacement test item MUST come from the same genre and be pre-registered before candidate scores are viewed. Record the reason and tombstone. Gates resume only after the new baseline is recorded.
+- Fail closed. Exit non-zero when the manifest, a hash, a licence, a label, a rubric, or the gate-config freeze fails validation. Also exit non-zero for an empty test split, an un-adjudicated test label, a label family below its agreement floor, missing attribution, empty or malformed output, or a failed canary. Every validator MUST have at least one mutation test that proves it can fail. Run a known-good canary that must pass and a known-bad canary that must fail.
+- The CI gate MUST use pre-registered thresholds from `evals/thresholds.json`. That file MUST include `schema_version`, a named owner role, derivation rationale, floors, ceilings, slices, and stopping rules. Initial thresholds land in a dedicated pull request with no code change before any gate runs. A threshold change lands only in a separate pull request that touches no scorer, model, prompt, rubric, or code file. CI MUST reject a pull request that changes thresholds, stopping rules, or the baseline together with code, scorer, model, or prompt changes. Never tune on test results.
+- Replay output MUST be deterministic JSON plus a Markdown summary. Live runs write a separate timestamped provenance artifact and are never labelled deterministic. Every summary row MUST include its numerator, denominator, rate or mean, and interval. Never fold a critical failure into one average score. Keep per-item results so a reviewer can inspect every miss.
+- Both modes MUST set per-item and overall timeouts, bounded concurrency, a retry cap, and a CI CPU and memory request and limit. Live mode aborts a stalled endpoint within its timeout and exits non-zero, never hanging. Replay mode needs no network credentials. Live credentials come from environment or secret storage and never enter reports, raw output archives, or logs. Raw live outputs go under `evals/runs/<run_id>/` with a documented access scope and retention rule.
+- The config MUST set a CI runtime bound for replay and a cost cap for live runs. The corpus datasheet MUST name a corpus owner and an inventory of tool and style-rule licences.
+
+**Acceptance checks.**
+- `plain-language-desk eval --mode replay` runs offline on the committed manifest and writes JSON and Markdown reports with per-item, per-genre, and per-ruleset counts. Its JSON is byte-identical across repeated runs on the same commit and inputs.
+- A missing hash, missing licence, changed snapshot, changed test label, changed rubric, changed gate config, missing test label, low agreement, or broken canary makes the command exit non-zero.
+- A candidate scorer that weakens production scoring while leaving frozen fixtures untouched is caught by the pinned reference comparison.
+- A gated slice with fewer than 20 assessed test items reports `inconclusive: no promotion`, even when its point estimate passes.
+- A live acceptance run with fewer than 20 assessed blinded pairs reports `inconclusive: no promotion`, and a ranker below its pre-registered human-agreement floor fails the gate.
+- A test rotation without a new pre-registered replacement and baseline fails validation; a link-only item carrying a label or quote is rejected.
+- A pull request that changes gate thresholds together with scorer, model, or prompt code fails the gate.
+- A threshold pull request that touches code, or an initial gate run with no owner and rationale in `evals/thresholds.json`, fails validation.
+- A deliberately stalled stub endpoint exits non-zero within the configured bound. A live report and its logs contain no token or secret.
+- A mutation test proves each validator fails on its target defect. A benign-lookalike test proves the validator stays quiet on the clean control.
+- Reports include provenance, denominators, and 95% intervals. A change below the pre-registered metric floor fails the CI gate.
+- A rewrite fixture labelled meaning-changing that is accepted as verified adds one critical false pass and fails the gate.
+
+#### R-32 — Opt-in domain profiles and terminology handling (Path 3)
+
+**Covers:** domain fit, approved terms, and genre-aware scoring without silent rule changes.
+
+**Requirements.**
+- Add versioned, opt-in domain profiles as data under `profiles/` or as a ruleset bundle. Each profile MUST declare `id`, version, base ruleset, audience presets, approved terms, acronym allowlist, genre checklist, prompt guidance, and any scoring override with a reason.
+- Add typed request fields `profile` and `audience_preset` as optional selectors. Keep `audience` as bounded free text and keep `document_type` unchanged. The response MUST report the selected profile identifier and version, and the selected preset identifier and version or `custom` when free text is used.
+- Shipped profiles MUST be signed and verified under R-13 at load, then listed through the API. Unsigned profiles require `ALLOW_UNSIGNED_BUNDLES=1` in development and MUST be rejected at load, never only at request time.
+- A request without a profile MUST produce byte-identical pre-profile scoring fields (`score`, `bar`, `band`, `passed`, `findings`, tokenization) and prompts compared with the current release. Additive response metadata required by R-29 does not count as a change. Identifier handling and allowlist changes apply only when a profile enables that override. A later ruleset version may adopt them globally with regression evidence.
+- When a request selects a profile, top-level `score`, `bar`, `band`, `passed`, and `findings` report the selected policy result. The response MUST also include `base_result` with the unmodified base ruleset result and a `profile` block that lists the profile identifier, version, and every override. Without a profile, top-level equals `base_result`.
+- Scoring overrides MUST be explicit and versioned. Approved terms and acronym allowlists MUST suppress only the named false-positive findings they cover and MUST carry an override record. A profile MAY define a genre passive threshold or another rule adjustment only as a declared override with a reason. Silent changes to the base score are forbidden.
+- Request-level `protected_terms` and `glossary` remain bounded rewrite and preservation inputs. Preserve them verbatim in rewriting as today, and keep them out of scoring. Only versioned profile data may add scoring allowlists.
+- Over-bound or malformed `protected_terms` or `glossary` inputs return the typed R-14 validation envelope with 422. A valid term absent from the profile stays rewrite-only and never causes a scoring error.
+- When a profile enables domain identifier handling, the tokenizer MUST keep identifiers whole. Examples include `ATT&CK`, `T1078.001`, `CVE-2026-41001`, `CVSS:4.0`, and `TLP:AMBER`. Hyphenated, dotted, and colon-qualified identifiers MUST stay one term.
+- Add audience presets as versioned data for at least general, security executive, incident responder, technical operator, and policy reader. A caller can still pass bounded free text. The API and browser desk MUST report `custom` when free text is used.
+- Each shipped profile MUST carry regression fixtures: one proves the default score is unchanged, one proves an approved term is not flagged, and one proves an unknown term still gets the normal finding.
+
+**Acceptance checks.**
+- A security incident sample keeps the same score and identifier tokenization without a profile. With the `security-incident` profile, top-level fields report the adjusted result, `base_result` stays unchanged, `KEV`, `CVSS`, `TLP`, `AMBER`, `T1078`, and `ATT&CK` are not acronym findings, `ATT&CK` is not split, and the response lists every override.
+- The default pre-profile scoring fields are byte-identical when no profile is selected, including the old `ATT&CK` splitting; additive R-29 metadata is allowed.
+- An unknown profile, a version mismatch, or an unsigned profile without the development flag returns a typed error at load or request time; the service never silently accepts it.
+- Because request-level `protected_terms` do not alter scoring, adding one changes preservation only.
+- An over-bound or malformed term list returns 422 in the R-14 envelope; a valid unapproved term stays rewrite-only without error.
+- Audience presets load from data, carry versions, and appear in the response and provenance.
+- Regression fixtures pass for each profile and fail when the allowlist is removed.
+
+#### R-33 — Advisory semantic guard (Path 4)
+
+**Covers:** an optional sentence-pair meaning check beside the deterministic form gate.
+
+**Requirements.**
+- Add an optional semantic guard behind config, off by default. It calls an operator-configured separate NLI endpoint. This repository does not deploy that service or claim it exists here. Before enabling the guard, deployment configuration and the threat model MUST name the endpoint, model identifier, pinned revision or weight hash, weight licence, and owner. The desk MUST NOT host or fine-tune the model in this phase.
+- The guard MUST use R-18 model client configuration and endpoint validation. Default to a local or in-cluster endpoint. An external endpoint requires documented operator approval and no-retention, no-training terms. Document its handling and retention controls in the threat model and keep prose out of logs.
+- Send only the aligned sentence pairs and span data needed for the check. API and UI MUST disclose when the guard is enabled and whether the endpoint is local or external. The threat model MUST show this data flow, and operators MUST keep a latency budget and CPU and memory profile for the endpoint inside the `/improve` deadline.
+- Expose counters for `not_checked`, `advisory`, `unavailable`, `unassessed`, timeouts, and cap hits with model labels. Add an alert on a sustained `unavailable` ratio and a dashboard for coverage and abstention.
+- The guard MUST compare aligned original and candidate sentences in both directions for short pairs. Each pair MUST report entailed, contradicted, or not established, a score, source span, candidate span, and model identity. Record both directions, not one.
+- Every pair over the model token limit, or any pair where truncation would occur, MUST return `unassessed`. Never truncate silently and never return a confident label for unread text.
+- The coverage denominator MUST be every original and candidate prose sentence. Record the alignment method. Any unmatched sentence counts as `unassessed` and never as a positive result. A configured minimum coverage floor gates whether the report may show a clean advisory summary.
+- Add a `semantic_equivalence` block with status (`not_checked`, `advisory`, `unavailable`), `advisory: true`, model name and revision, pairs checked, flagged, unassessed, sentence coverage, and per-pair results. A disabled or unavailable guard MUST say so and MUST NOT fail scoring or rewriting.
+- The guard is advisory. It MUST NOT set `passed=true`, MUST NOT clear a hard form failure, and MUST NOT override the deterministic gate. A flagged pair routes attention to a reviewer and appears in the UI with both spans.
+- An entailment signal is not proof. The UI and API MUST describe a clean result as "no contradiction found by this model", never as "entailed", "equivalent", or "meaning verified".
+- Enforce a timeout, pair cap, and content-size cap per request. Log counts and rule identifiers, not sentence text. Error or timeout MUST return `unavailable`, never pass.
+- Declare supported languages. Support English first. Add German only after a separately evaluated model and fixture set exist.
+- The public evaluation scorer (R-31) MUST measure recall on meaning-changing fixtures, false-flag rate on safe paraphrases, abstention coverage on long pairs, and agreement with human labels. Promotion to a hard gate needs a later spec revision with evidence.
+
+**Acceptance checks.**
+- With the guard off or unreachable, the response carries `semantic_equivalence.status="not_checked"` or `"unavailable"`, and scoring and rewriting still work.
+- With a test stub, a meaning-changing candidate is flagged, while `passed` and `preservation.status` stay unchanged.
+- A fixture over the token limit returns `unassessed`, never a confident label.
+- A rewrite with an unmatched original or candidate sentence counts that sentence as `unassessed` and reports coverage against the full sentence denominator.
+- A safe paraphrase fixture is not flagged, a meaning-change fixture is flagged, and a stub error yields `unavailable`.
+- The response records model name, revision, weight hash, owner, and pair counts. No sentence text appears in logs.
+- A status test shows counters for unavailable, unassessed, and cap-hit paths. A stalled stub returns `unavailable` within the deadline.
+
+#### R-34 — Separate grammar and terminology pass (Path 5)
+
+**Covers:** grammar, spelling, and terminology correctness outside the plain-language score.
+
+**Requirements.**
+- Add an optional grammar and terminology pass that runs deterministic local rule and lexicon engines such as LanguageTool, Vale, and cspell. These tools MUST carry no neural model weights. A grammar engine with model weights is a model service under R-33 rules, not a local rule engine. The pass MUST NOT send user text to a public cloud grammar service.
+- Local sidecars and binaries MUST use pinned image digests or binary hashes. Their runtime MUST deny network egress, including DNS, and MUST disable remote rule fetching and update checks. Run each pass statelessly or per request, clear temporary files, and clean logs. The whole pass MUST finish inside the overall `/improve` deadline.
+- A local sidecar MUST declare CPU and memory requests and limits and a readiness probe. A startup version check MUST match the expected digest or hash and tool version. A mismatch marks the tool `unavailable` and fails readiness, never silently passing.
+- Expose counters for `checked`, `not_checked`, `unavailable`, timeout, and cap-hit outcomes with tool and version labels. Add an alert on a sustained `unavailable` ratio.
+- The pass MUST return its own `grammar` or `mechanics` block with status (`not_checked`, `checked`, `unavailable`), tool name and version, and findings. Each finding MUST include rule identifier, category (spelling, grammar, punctuation, terminology, style), message, start and end offsets, line, column, evidence, and replacement when the tool supplies one.
+- Findings from normalized text MUST map back to the exact original source offsets under the parser contract.
+- This pass MUST NOT change the plain-language `score`, `bar`, `band`, or `passed` for existing rulesets. A caller can opt into a separate `mechanics_passed` policy by name in the request. Keep suggestions advisory unless a rule is mechanical and the operator turns on auto-fix. Auto-fix MUST create a new candidate that re-enters the score comparison, the form gate, and R-29 verification; it MUST NOT mutate the source or an accepted draft in place. Record the applied fix identifiers in provenance.
+- Whitelist domain terms from the selected profile and glossary so correct technical terms do not cause spelling or style noise. Exclude code blocks, inline code, URLs, and tables under the existing parser contract.
+- Bound runtime and input size. A timeout or missing tool returns `unavailable`, never a pass. Do not log document text.
+- Include this pass in R-31 metrics: recall on seeded grammar, spelling, and terminology errors, and false-positive rate on clean authoritative docs and domain terms.
+
+**Acceptance checks.**
+- The 92-word grammar-error sample gets grammar and spelling findings while its plain-language score stays 100, proving separation.
+- A clean security sample with `KEV`, `CVSS`, `TLP`, `AMBER`, `T1078`, and `ATT&CK` gets no spelling or terminology finding when the security profile is active.
+- Code blocks and URLs produce no grammar or spelling findings.
+- A missing tool or timeout returns `unavailable` and never sets a mechanics pass.
+- An auto-fix produces a fresh candidate with fresh score, form, and verification results; it never inherits `passed=true` or `verified` from the pre-fix text and never edits source text in place.
+- A fixture proves the local tool has no working network egress or remote-rule fetch, and logs and temp files contain no document text.
+- The tool version, image digest or binary hash, and rule identifiers appear in the response.
+- A version or digest mismatch returns `unavailable` and logs the mismatch without document text.
+
+#### R-35 — Rewrite quality, candidate ranking, and usability proof (Path 6)
+
+**Covers:** rewrite quality, usability, and outcome proof after the corpus and scorer exist.
+
+**Requirements.**
+- Rewrite generation MAY request multiple candidate drafts per round, up to a configured cap. Every candidate MUST pass the deterministic score comparison and the form gate before it can be accepted. A candidate MUST also satisfy any separate deterministic mechanics gate the caller explicitly enables. Semantic guard flags annotate the candidate and route it to review; they do not block acceptance under R-33. A judge, preference model, or editorial score MUST NOT override a failed hard check.
+- Optional candidate ranking MAY use an independent rubric critic or reward model through an operator-configured endpoint. Prefer a different model family from the writer. If the same family runs the critic, mark the rank as self-critique. The response MUST record ranking model, revision, prompt hash, and whether ranking ran. Ranking stays advisory until the R-31 ranker-to-human agreement metric clears its pre-registered floor with at least 20 paired items and shows no regression on the frozen test slice.
+- Add reusable audience and document profiles, glossary and protected-term packs, and a true draft diff to the browser desk. Store reusable packs in browser storage by default. Server persistence stays out of scope. Show token use, elapsed time, round count, and model identity when the provider reports them.
+- Treat imported packs as untrusted input. Schema-validate and size-bound each pack before storage. Scope packs to their origin, let the user clear them, and never treat pack values as code, HTML, or URL targets. Render pack content with the same escaping and cross-site scripting contract as document text.
+- Candidate generation MUST have a configured default and hard cap on candidates, rounds, and total model calls. Enforce the overall deadline and cost ceiling; on a cap or timeout, stop launching candidates and return a partial result or typed error. Packs and ranking MUST NOT bypass those caps.
+- Add a `plain-language-desk improve` command line interface (CLI) command only if R-31 shows operators need it. Keep batch scoring and existing API contracts stable.
+- The browser desk MUST keep its human review steps. It MUST NOT auto-send, publish, or replace a source document.
+- A model, prompt, or ranking change MUST pass a recorded R-31 live evaluation on the frozen test slice before it becomes a default. Replay alone cannot qualify it. Record baseline and candidate commit, corpus manifest hash, test freeze hash, model and prompt hashes, and paired results in the pull request. Do not promote a change that fails the critical false-pass ceiling or the non-inferiority floor.
+- No model training or fine-tuning lives in this service. Future model work belongs in a separate project with its own data rights, privacy, and evaluation plan.
+
+**Acceptance checks.**
+- A judge or ranker prefers a candidate that drops a required fact. The form gate still rejects the candidate and shows the rejection.
+- A semantic guard flags a form-preserving candidate. Under R-33 the candidate stays eligible and the response carries both the advisory flag and the review notice; it does not set `passed=false`.
+- With ranking off, output and response fields match the baseline path except for explicit optional metadata.
+- The UI shows model, rounds, elapsed time, and tokens when available. No code path calls publish or send.
+- A malicious pack string renders as inert text, oversized packs fail validation, and clearing browser storage removes them.
+- A stalled or over-budget candidate set stops at the cap and returns a partial result or typed error within the deadline.
+- The eval gate compares incumbent and candidate on the pinned corpus and blocks a regression. The pull request records hashes and paired results.
+- A candidate model that raises the mechanical score but fails preservation is not selected. A candidate with only a semantic advisory flag stays eligible, with the flag visible.
+
+### 5.3 Public evaluation corpus sources and data contract
+
+The table below lists the seed sources for R-30. Each entry needs a final licence check against the exact file and commit before a snapshot enters the corpus. Public access alone does not grant redistribution rights.
+
+| Source | What it supplies | Rights status | Storage rule |
+|---|---|---|---|
+| [FAA Order 1000.36A](https://www.faa.gov/regulations_policies/orders_notices/index.cfm/go/document.information/documentID/1042349) and its handbook | Standards text, examples, before-and-after prose | U.S. federal work, no U.S. copyright (17 U.S.C. §105); credit the source | `snapshot` |
+| [Digital.gov plain-language guides](https://digital.gov/guides/plain-language/) | Federal plain-language guidance and examples | Most text is copyright-free; some graphics are restricted | `snapshot` for text only |
+| [NIST SP 800-61r3](https://csrc.nist.gov/pubs/sp/800/61/r3/final) | Incident-response structure and vocabulary | U.S. federal work, no U.S. copyright; attribution requested | `snapshot` |
+| [CISA advisories](https://www.cisa.gov/news-events/cybersecurity-advisories) and [KEV catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Security advisories and vulnerability records | CISA-authored material is public domain; partner and third-party text is not covered | `snapshot` for CISA-authored text only |
+| [MITRE CVE](https://www.cve.org/Legal/TermsOfUse), [CWE](https://cwe.mitre.org/about/termsofuse.html), and [ATT&CK](https://attack.mitre.org/resources/legal-and-branding/terms-of-use/) | Identifiers, definitions, and technique data | Custom royalty-free terms require the notice and licence in copies | `snapshot` with notices; exclude linked third-party pages |
+| [Kubernetes docs](https://github.com/kubernetes/website/blob/main/LICENSE) and [OpenTelemetry docs](https://github.com/open-telemetry/opentelemetry.io/blob/main/LICENSE) | Technical docs, runbooks, and architecture prose | Docs use `CC BY 4.0`; code uses `Apache-2.0` | `snapshot` for docs only; keep attribution and mark changes |
+| [Python docs](https://docs.python.org/3/license.html), [Rust Book](https://github.com/rust-lang/book/tree/main), and [Go docs](https://github.com/golang/website/blob/master/LICENSE) | Language docs and procedures | `PSF-2.0`, `MIT OR Apache-2.0`, `BSD-3-Clause` | `snapshot` with notices and licence |
+| [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/releases/tag/v5.0.0) and [Top 10:2025](https://github.com/OWASP/Top10) | Security requirements and terminology | `CC BY-SA 4.0` | `snapshot` with attribution and share-alike notice; isolate the slice |
+| [Simple English Wikipedia](https://simple.wikipedia.org/) | Simple-English style slice | `CC BY-SA 4.0` | `snapshot` as an isolated style slice; not paired gold data and not factual authority |
+| [Microsoft security style terms](https://github.com/MicrosoftDocs/microsoft-style-guide) | Preferred security vocabulary | Repository licence is `CC BY 4.0`; the live Learn page carries a separate notice | `snapshot` only from the verified repository copy; otherwise `link_only` |
+| [ASSET](https://github.com/facebookresearch/asset) | Human simplifications for `SARI` diagnostics | `CC BY-NC 4.0`; noncommercial | `link_only`; never commit, quote, or mutate; excluded from gated metrics |
+| [Google SRE Book and Workbook](https://sre.google/workbook/table-of-contents/) and public vendor postmortems | Real incident and operations prose | `CC BY-NC-ND 4.0` or no open licence | `link_only`; metadata only; never commit, quote, or mutate; excluded from gated metrics |
+| WikiLarge and unclear derivative corpora | — | Data licence unclear; code licence does not cover data | `excluded` |
+
+Only `snapshot` items with both redistribution and derivative rights can supply committed quotes, derived fixtures, or gated metrics. The manifest entry below shows the minimum fields. Values in angle brackets are placeholders, not sample data.
+
+```json
+{
+  "corpus_version": "2026.12.21",
+  "items": [
+    {
+      "id": "nist-sp-800-61r3-excerpt",
+      "title": "Incident Response Recommendations and Considerations for Cybersecurity Risk Management",
+      "publisher": "NIST",
+      "source_url": "https://csrc.nist.gov/pubs/sp/800/61/r3/final",
+      "source_version": "SP 800-61r3 final, 2025-04",
+      "retrieved_at": "2026-12-21T00:00:00Z",
+      "license": "Public domain (U.S. Government work)",
+      "license_url": "<canonical licence or policy URL>",
+      "attribution": "<publisher and copyright notice>",
+      "rights_tier": "snapshot",
+      "content_sha256": "<64 lowercase hex characters>",
+      "normalized_sha256": "<64 lowercase hex characters>",
+      "transform_version": "markdown-v1",
+      "transform_sha256": "<64 lowercase hex characters>",
+      "language": "en",
+      "genre": "security_briefing",
+      "audience": "security_executive",
+      "authority_role": "domain_reference",
+      "split": "dev",
+      "labels_path": "labels/nist-sp-800-61r3-excerpt.json",
+      "labels_sha256": "<64 lowercase hex characters>",
+      "label_status": "adjudicated",
+      "mutation_parent": null,
+      "mutation_type": null
+    }
+  ]
+}
+```
+
+Each label file MUST carry the source hash and rubric version. It MUST record expected findings, rubric criteria, and material claims. A material claim entry looks like this:
+
+```json
+{
+  "claim": "<short claim from the source or candidate>",
+  "verdict": "supported",
+  "quote": "<exact source quote>",
+  "source_version": "SP 800-61r3 final, 2025-04",
+  "content_sha256": "<snapshot hash>"
+}
+```
+
+### 5.4 How a public document becomes an authoritative sample
+
+1. **Intake and rights check.** A reviewer confirms the source is public, records the exact version and licence for the pinned file, downloads the bytes, and computes the raw hash. The reviewer sets the rights tier and attribution. Unclear rights stop intake. Only a source with redistribution and derivative rights can enter as `snapshot`.
+2. **Normalization.** If the pipeline converts the document, it records the transform version, transform code hash, and normalized hash. The raw bytes stay committed for snapshot items and available for audit.
+3. **Annotation.** Two trained, blind raters assign the genre, audience, authority role, split, expected rubric items, and material claims. They use anchored binary or ordinal criteria and preserve exact quotes. A third adjudicator resolves disagreements, reports agreement, and preserves original ratings.
+4. **Mutation and lookalike generation.** A fixture builder derives labeled defects only from a `snapshot` parent with derivative rights. Each child gets a new identifier, a parent identifier, an inherited split, a mutation type, and an expected failing criterion. Benign lookalikes test that the check stays quiet. Never mutate a source or test snapshot in place.
+5. **Freeze and score.** Write `test_freeze.json` with hashes of the test manifest slice, test label files, rubrics, and gate config. The R-31 runner loads the manifest, verifies hashes and rights, runs candidate and pinned reference code paths, compares outcomes to labels, and writes the report.
+6. **Gate and review.** CI enforces the versioned floors and ceilings and rejects threshold changes bundled with code changes. A reviewer reads per-item misses. Any label change needs a new manifest version and a recorded reason.
+
+### 5.5 Evaluation metrics and report contract
+
+| Metric group | Numerator and denominator | Gate use |
+|---|---|---|
+| Corpus integrity | Valid items divided by manifest items; each hash, licence, attribution, split, label status, and canary check is pass or fail | Hard fail closed |
+| Clean-positive false positives | Unexpected findings divided by prose words (per 1,000), and clean docs at or above bar divided by clean docs | Floor and ceiling |
+| Defect detection | True expected findings or detected fixtures divided by expected cases; precision divides by predicted findings | Pre-registered floor per defect class |
+| Critical false-pass rate | Replay: meaning-changing fixtures the candidate marks passed/form-verified, or accepts where the reference rejects. Live: human-accepted drafts only. Divide by such fixtures. | Hard ceiling |
+| Semantic guard | Flagged meaning changes divided by meaning-change fixtures; false flags divided by safe paraphrases; unassessed pairs divided by all pairs | Advisory report first; gate only after a later spec change |
+| Grammar and terminology | Seeded defects found divided by seeded defects; false findings divided by prose words in clean docs | Advisory report first |
+| Rewrite rubric | Human or calibrated ordinal score per criterion, and paired difference from the incumbent | Pre-registered non-inferiority floor |
+| Cost and speed | Tokens, elapsed time, and dollars with item counts | Reported, with bounds from deployment limits |
+
+Reports MUST keep the raw counts. A mean without its count is not evidence. Use document-cluster bootstrap intervals for paired rewrite comparisons and Wilson intervals for single proportions. Report slices by genre, ruleset, language, and profile. A slice with fewer than 20 assessed test items reports `inconclusive: no promotion`. Never report one blended score that can hide a critical error. Replay JSON is deterministic; live runs keep a separate timestamped provenance artifact. A report MUST name the product commit, corpus version, manifest hash, test freeze hash, config hash, ruleset and scorer versions, and reference commit. It MUST also name prompt hashes, model and revision when live, and the command that produced it.
+
+### 5.6 Exit criteria for this extension
+
+1. **R-29:** All honesty and UI checks pass. A changelog entry, API docs update, and `verification.contract_version` ship with `preservation.meaning_checked`. Browser end-to-end and accessibility tests run in CI with a pinned tool and no skips. No response or screen calls form checks proof of meaning.
+2. **R-30:** The committed public corpus meets the genre, rights, provenance, mixed-rights scope, split, label-hash, and `test_freeze` rules. Only derivative-rights snapshots supply quotes, mutations, or gated metrics. The attribution file and takedown runbook pass their checks.
+3. **R-31:** The replay evaluation runs offline in CI against the pinned reference scorer and produces deterministic JSON and Markdown reports with denominators, intervals, provenance, agreement floors, canaries, and fail-closed checks. Thresholds live in their own owned file and land in a separate pull request. Model, prompt, and ranking promotions carry a recorded live report keyed to their hashes. Timeouts, resource limits, and credential hygiene are tested.
+4. **R-32:** Domain profiles and audience presets load as signed versioned data. The no-profile path stays byte-identical, including old tokenization. With a profile, top-level fields report the selected policy, `base_result` stays unchanged, and every override is visible.
+5. **R-33:** The semantic guard stays off by default and names its pinned endpoint, model, weight hash, licence, owner, data flow, and status counters. External endpoints carry approval and no-retention terms. Its responses separate form checks from advisory meaning checks, count unmatched or long sentences as unassessed, never change `passed`, and report coverage.
+6. **R-34:** Grammar and terminology findings live in their own local, egress-denied rule-engine block with pinned digests, readiness, and counters. The plain-language score stays unchanged. Clean domain samples stay quiet, and missing or mismatched tools report `unavailable`. No neural weights run as local rule engines.
+7. **R-35:** Any candidate ranking or new default passes a recorded R-31 live evaluation against the frozen corpus and human labels. Only deterministic score, form, or explicit mechanics gates reject drafts; semantic flags annotate and demand review. Packs stay untrusted and bounded, caps hold, the UI keeps human review, and the desk never publishes.
+8. **Cross-cutting:** `scripts/check_spec_coverage.py` passes and counts R-01 through R-35. The spec keeps a writing score of at least 80. All existing tests pass. No live state changes happen outside a repository pull request and GitOps reconciliation.
+
+### 5.7 Explicit limits for these paths
+
+- A model cannot prove semantic equivalence, factual truth, or reader understanding. Only findings tied to a named record, version, or source span count as verified. All other model output stays a flag or advice.
+- A public document is authoritative for its own snapshot and labels, not for universal style, current vulnerability status, or safe commands. Human raters decide those calls, and dated registry snapshots support currentness claims.
+- The desk does not become a general-purpose publisher, document library, training pipeline, or standards certifier. It stays stateless by default. Browser storage can hold reusable packs; server storage needs a separate privacy design.
+- Public does not mean redistributable. The corpus commits only snapshots with redistribution and derivative rights. Noncommercial and no-derivatives items are metadata-only and excluded from gated metrics. Unclear, private, and internal material is rejected.
+- Publishing a snapshot is hard to undo. Once released, copies can live in forks, mirrors, and training data. Takedown cleans our current corpus and cannot recall those copies. Public documents may already sit in model pretraining data; fresh labels, mutations, and hidden canaries carry the evidence, not source novelty.
+- Agreement is not truth. Raters follow blindness, training, adjudication, and agreement floors; a low-agreement label family fails closed.
+- The test split is not a tuning set. Tuning on test labels turns the benchmark into a training set and voids its authority.
