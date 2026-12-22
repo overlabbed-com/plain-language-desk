@@ -1955,7 +1955,7 @@ def check_threshold_change_policy(changed_paths: list[str] | tuple[str, ...], *,
     ``_validate_config``).  Returns a structured verdict; ``ok`` is False for a
     bundled change.
     """
-    paths = [str(p).replace("\\", "/").lstrip("./") for p in changed_paths]
+    paths = [re.sub(r"^\./", "", str(p).replace("\\", "/")) for p in changed_paths]
     threshold_paths = {"evals/thresholds.json"}
     changed_thresholds = any(p in threshold_paths or p.endswith("/thresholds.json") for p in paths)
     baseline_changed = any(p.startswith("evals/reference/") for p in paths)
@@ -1979,7 +1979,7 @@ def check_threshold_change_policy(changed_paths: list[str] | tuple[str, ...], *,
             continue
         if p in forbidden_exact or p.startswith(forbidden_prefixes) or p.endswith(forbidden_suffixes):
             violations.append(p)
-    return {"ok": not violations, "threshold_changed": True, "initial_gate": initial_gate,
+    return {"ok": not violations, "threshold_changed": changed_thresholds, "initial_gate": initial_gate,
             "baseline_changed": baseline_changed,
             "violations": sorted(set(violations)),
             "reason": "thresholds, stopping rules, or baseline must land in a separate PR with no code, scorer, model, prompt, or rubric change" if violations else "threshold-only change"}
