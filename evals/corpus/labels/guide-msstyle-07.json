@@ -1,0 +1,100 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "6205599f002dbd7ace34e48d467c47667cd1fbefbe127d7f9d52807f10f0471a",
+  "expected_by_ruleset": {
+    "asd-ste100": [],
+    "din-8581": [],
+    "faa-plain-language": [],
+    "iso-24495": []
+  },
+  "expected_criteria": {
+    "clean_positive": true,
+    "critical_false_pass": false,
+    "passes_bar": {
+      "asd-ste100": true,
+      "din-8581": true,
+      "faa-plain-language": true,
+      "iso-24495": true
+    },
+    "preservation_status": "not_applicable"
+  },
+  "expected_findings": [],
+  "item_content_sha256": "6205599f002dbd7ace34e48d467c47667cd1fbefbe127d7f9d52807f10f0471a",
+  "item_id": "guide-msstyle-07",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "The Windows Start screen is uniquely yours, personalized with your favorite apps, people, photos, and colors.",
+      "content_sha256": "6205599f002dbd7ace34e48d467c47667cd1fbefbe127d7f9d52807f10f0471a",
+      "quote": "The Windows Start screen is uniquely yours, personalized with your favorite apps, people, photos, and colors.",
+      "source_version": "commit c6945c32294e845a84b192a094fb1b7c2c452a6a",
+      "verdict": "supported"
+    },
+    {
+      "claim": "Using precise verbs in the right way helps you write clear and simple sentences.",
+      "content_sha256": "6205599f002dbd7ace34e48d467c47667cd1fbefbe127d7f9d52807f10f0471a",
+      "quote": "Using precise verbs in the right way helps you write clear and simple sentences.",
+      "source_version": "commit c6945c32294e845a84b192a094fb1b7c2c452a6a",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 5,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "rater_b": {
+      "clarity_ordinal": 5,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "6205599f002dbd7ace34e48d467c47667cd1fbefbe127d7f9d52807f10f0471a",
+  "source_id": "guide-msstyle-07",
+  "source_version": "commit c6945c32294e845a84b192a094fb1b7c2c452a6a",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

@@ -1,0 +1,100 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "a96067c97e01843531beb80dfcac69b2c97125f3cad98ba1996e5441621b66fd",
+  "expected_by_ruleset": {
+    "asd-ste100": [],
+    "din-8581": [],
+    "faa-plain-language": [],
+    "iso-24495": []
+  },
+  "expected_criteria": {
+    "clean_positive": true,
+    "critical_false_pass": false,
+    "passes_bar": {
+      "asd-ste100": true,
+      "din-8581": true,
+      "faa-plain-language": true,
+      "iso-24495": true
+    },
+    "preservation_status": "not_applicable"
+  },
+  "expected_findings": [],
+  "item_content_sha256": "a96067c97e01843531beb80dfcac69b2c97125f3cad98ba1996e5441621b66fd",
+  "item_id": "guide-18f-03",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "> You can email us at [18F@gsa.gov](mailto:18F@gsa.gov) or find us on [Twitter](https://twitter.com/18f).",
+      "content_sha256": "a96067c97e01843531beb80dfcac69b2c97125f3cad98ba1996e5441621b66fd",
+      "quote": "> You can email us at [18F@gsa.gov](mailto:18F@gsa.gov) or find us on [Twitter](https://twitter.com/18f).",
+      "source_version": "commit 1b1723d3d5b8f91d92c16487c88b56265dc0ec3a",
+      "verdict": "supported"
+    },
+    {
+      "claim": "If you’re creating content for multiple users—such as patients and their caregivers—address the primary user as _you_ and refer to secondary users by their roles or titles.",
+      "content_sha256": "a96067c97e01843531beb80dfcac69b2c97125f3cad98ba1996e5441621b66fd",
+      "quote": "If you’re creating content for multiple users—such as patients and their caregivers—address the primary user as _you_ and refer to secondary users by their roles or titles.",
+      "source_version": "commit 1b1723d3d5b8f91d92c16487c88b56265dc0ec3a",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 5,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "rater_b": {
+      "clarity_ordinal": 5,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "a96067c97e01843531beb80dfcac69b2c97125f3cad98ba1996e5441621b66fd",
+  "source_id": "guide-18f-03",
+  "source_version": "commit 1b1723d3d5b8f91d92c16487c88b56265dc0ec3a",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

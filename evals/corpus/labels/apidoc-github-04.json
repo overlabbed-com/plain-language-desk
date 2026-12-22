@@ -1,0 +1,110 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "e1d8ae19f2f355cb0a3c6064365be1dd5bebd3bf23a4df23b42880cab10b2556",
+  "expected_by_ruleset": {
+    "asd-ste100": [
+      "STE-01"
+    ],
+    "din-8581": [
+      "DIN-R1"
+    ],
+    "faa-plain-language": [
+      "WS-08"
+    ],
+    "iso-24495": [
+      "ISO-R7"
+    ]
+  },
+  "expected_criteria": {
+    "clean_positive": false,
+    "critical_false_pass": false,
+    "passes_bar": {
+      "asd-ste100": true,
+      "din-8581": true,
+      "faa-plain-language": true,
+      "iso-24495": true
+    },
+    "preservation_status": "not_applicable"
+  },
+  "expected_findings": [
+    "WS-08"
+  ],
+  "item_content_sha256": "e1d8ae19f2f355cb0a3c6064365be1dd5bebd3bf23a4df23b42880cab10b2556",
+  "item_id": "apidoc-github-04",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "In total, you would need to make 11 requests to get the same information that you could get from a single GraphQL request, and you would receive excess data.",
+      "content_sha256": "e1d8ae19f2f355cb0a3c6064365be1dd5bebd3bf23a4df23b42880cab10b2556",
+      "quote": "In total, you would need to make 11 requests to get the same information that you could get from a single GraphQL request, and you would receive excess data.",
+      "source_version": "commit c31498743de93403add24bf4f5ffcfe7812433c4",
+      "verdict": "supported"
+    },
+    {
+      "claim": "For example, to get the {% data variables.product.github %} login of ten of your followers, and the login of ten followers of each of your followers, you can send a single request like:",
+      "content_sha256": "e1d8ae19f2f355cb0a3c6064365be1dd5bebd3bf23a4df23b42880cab10b2556",
+      "quote": "For example, to get the {% data variables.product.github %} login of ten of your followers, and the login of ten followers of each of your followers, you can send a single request like:",
+      "source_version": "commit c31498743de93403add24bf4f5ffcfe7812433c4",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "rater_b": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "e1d8ae19f2f355cb0a3c6064365be1dd5bebd3bf23a4df23b42880cab10b2556",
+  "source_id": "apidoc-github-04",
+  "source_version": "commit c31498743de93403add24bf4f5ffcfe7812433c4",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

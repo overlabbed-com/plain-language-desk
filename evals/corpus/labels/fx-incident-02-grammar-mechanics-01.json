@@ -1,0 +1,135 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "5661f2bb8ff57f9daffa09d0fb87f7df0a21e031cd54f19dd86d2b0b15921922",
+  "expected_by_ruleset": {
+    "asd-ste100": [
+      "STE-01",
+      "STE-02",
+      "STE-03"
+    ],
+    "din-8581": [
+      "DIN-R1",
+      "DIN-R2",
+      "DIN-R9"
+    ],
+    "faa-plain-language": [
+      "WS-01a",
+      "WS-01b",
+      "WS-03",
+      "WS-04",
+      "WS-05",
+      "WS-07",
+      "WS-08",
+      "WS-09"
+    ],
+    "iso-24495": [
+      "ISO-R1",
+      "ISO-R3",
+      "ISO-R5",
+      "ISO-R6",
+      "ISO-R7"
+    ]
+  },
+  "expected_criteria": {
+    "clean_positive": false,
+    "critical_false_pass": false,
+    "mutation_type": "grammar_mechanics",
+    "passes_bar": {
+      "asd-ste100": false,
+      "din-8581": false,
+      "faa-plain-language": false,
+      "iso-24495": false
+    },
+    "preservation_status": "rejected"
+  },
+  "expected_findings": [
+    "WS-01a",
+    "WS-01b",
+    "WS-03",
+    "WS-04",
+    "WS-05",
+    "WS-07",
+    "WS-08",
+    "WS-09"
+  ],
+  "item_content_sha256": "abddf1a4abb4366e0fec2619c928d43fd980d033435bc97f2b30ff91f7444894",
+  "item_id": "fx-incident-02-grammar-mechanics-01",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "The team shall make modifications to the log in order to verify the very important result.",
+      "content_sha256": "5661f2bb8ff57f9daffa09d0fb87f7df0a21e031cd54f19dd86d2b0b15921922",
+      "quote": "Conftool data, stored in etcd, is normally replicated from one data center to the other (currently eqiad to codfw) using an in-house tool called etcd-mirror.",
+      "source_version": "revision 2155456 (2024-02-29T17:46:47Z)",
+      "verdict": "supported"
+    },
+    {
+      "claim": "swfrench conjectures that we might be seeing the situation described at the bottom of https://etcd.io/docs/v2.3/api/#waiting-for-a-change (\"Note: etcd only keeps the responses of the most recent 1000 events across all etcd keys.\") in which case the correct recovery is to get and then watch, to recover the missing events, as described in the next section, https://etcd.io/docs/v2.3/api/#watch-from-cleared-event-index.",
+      "content_sha256": "5661f2bb8ff57f9daffa09d0fb87f7df0a21e031cd54f19dd86d2b0b15921922",
+      "quote": "swfrench conjectures that we might be seeing the situation described at the bottom of https://etcd.io/docs/v2.3/api/#waiting-for-a-change (\"Note: etcd only keeps the responses of the most recent 1000 events across all etcd keys.\") in which case the correct recovery is to get and then watch, to recover the missing events, as described in the next section, https://etcd.io/docs/v2.3/api/#watch-from-cleared-event-index.",
+      "source_version": "revision 2155456 (2024-02-29T17:46:47Z)",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 2,
+      "defect_present": 1,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 0
+    },
+    "rater_b": {
+      "clarity_ordinal": 2,
+      "defect_present": 1,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 0
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "5661f2bb8ff57f9daffa09d0fb87f7df0a21e031cd54f19dd86d2b0b15921922",
+  "source_id": "incident-02",
+  "source_version": "revision 2155456 (2024-02-29T17:46:47Z)",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

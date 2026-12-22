@@ -27,6 +27,25 @@ jobs:
           bash -n scripts/prove-image.sh scripts/verify-image.sh
       - name: Run tests
         run: python -m pytest tests -q --cov=plain_language_desk --cov-report=term --cov-fail-under=75
+      - name: Enforce separate threshold changes
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+          git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD > /tmp/pld-changed.txt
+          if git cat-file -e "${{ github.event.pull_request.base.sha }}:evals/reference/reference.json" 2>/dev/null; then
+            cp /tmp/pld-changed.txt /tmp/pld-changed-policy.txt
+          else
+            grep -v '^evals/reference/' /tmp/pld-changed.txt > /tmp/pld-changed-policy.txt || true
+          fi
+          python - <<'PY'
+          from plain_language_desk.evals import check_threshold_change_policy
+          paths = [line.strip() for line in open('/tmp/pld-changed-policy.txt') if line.strip()]
+          verdict = check_threshold_change_policy(paths)
+          assert verdict["ok"], verdict
+          print("threshold policy", verdict)
+          PY
+      - name: Run offline evaluation replay
+        run: plain-language-desk eval --mode replay --output-dir /tmp/pld-eval-report
       - name: Verify spec coverage and writing score
         run: |
           python scripts/check_spec_coverage.py --require-paths --log /tmp/spec-coverage.log

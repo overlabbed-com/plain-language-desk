@@ -1,0 +1,20 @@
+{
+  "files": {
+    "preservation.py": {
+      "baseline_path": "src/plain_language_desk/preservation.py",
+      "sha256": "58e91e89f0e40d159a373197379c6e550ab4797e711c92d19b01fd6f5c94623c"
+    },
+    "ruleset-configs.json": {
+      "baseline_path": "src/plain_language_desk/rulesets",
+      "sha256": "ce7651bc729e2d49ef91a6cfb11fc8ac447ec758a49f7fc255c48a0ce8527642"
+    },
+    "scoring_engine.py": {
+      "baseline_path": "src/plain_language_desk/scoring_engine.py",
+      "sha256": "06ef8da3625ce905ce4d9fcbefc0b4acf0d35cf79cb4133c7d3630ef9f5a72eb"
+    }
+  },
+  "note": "Pinned baseline modules copied from the pre-registered baseline commit so replay is offline and independent of the candidate tree.",
+  "reference_commit": "fe25b7505afc759d46789ba0c22360f6a47d891a",
+  "reference_label": "pre-registered baseline commit fe25b75 (merge of paths-forward spec)",
+  "schema_version": "1.0"
+}

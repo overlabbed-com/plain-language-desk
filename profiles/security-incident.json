@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "security-incident",
+  "version": "1.0.0",
+  "base_ruleset": "faa-plain-language",
+  "description": "Domain profile for security incident reports, advisories, and updates.",
+  "prompt_version": "1.0.0",
+  "audience_presets": {
+    "general": {
+      "version": "1.0.0",
+      "label": "General reader",
+      "text": "Write for a general reader who needs to know what happened, who is affected, and what to do. Avoid technical detail that does not change their action."
+    },
+    "security_executive": {
+      "version": "1.0.0",
+      "label": "Security executive",
+      "text": "Write for a security executive who owns risk and budget. Lead with business impact, exposed assets, confirmed scope, and the decision required."
+    },
+    "incident_responder": {
+      "version": "1.0.0",
+      "label": "Incident responder",
+      "text": "Write for an incident responder who acts on the update. Give current status, affected systems, indicators, containment steps, and next actions."
+    },
+    "technical_operator": {
+      "version": "1.0.0",
+      "label": "Technical operator",
+      "text": "Write for a technical operator who will apply the fix. Keep commands, identifiers, and affected versions exact."
+    },
+    "policy_reader": {
+      "version": "1.0.0",
+      "label": "Policy reader",
+      "text": "Write for a policy or compliance reader who checks obligations and reporting duties. State what happened, what the rules require, and who must act."
+    }
+  },
+  "approved_terms": [
+    "threat actor",
+    "lateral movement",
+    "command and control",
+    "attack surface",
+    "indicators of compromise",
+    "zero-day",
+    "ransomware",
+    "telemetry",
+    "privilege escalation",
+    "exploit",
+    "containment",
+    "remediation"
+  ],
+  "acronym_allowlist": [
+    "KEV",
+    "CVSS",
+    "TLP",
+    "AMBER",
+    "T1078",
+    "ATT&CK",
+    "CVE",
+    "CWE",
+    "IOC",
+    "MITRE"
+  ],
+  "genre_checklist": [
+    "Put the current status, impact, and required action near the top.",
+    "Keep identifiers such as ATT&CK techniques and CVSS scores exact.",
+    "State the evidence or source for each claim.",
+    "Distinguish confirmed facts from working assumptions.",
+    "Name the next action and its owner."
+  ],
+  "prompt_guidance": "Write an accurate security incident update. Keep ATT&CK techniques, CVSS scores, TLP markings, and CVE identifiers exactly as written. Lead with what happened, what it affects, and what the reader must do. Do not invent facts or soften uncertainty.",
+  "scoring_overrides": {
+    "reason": "Security incident writing relies on ATT&CK, CVSS, TLP, and KEV identifiers and often reports observed state in passive voice, so identifiers stay whole and passive-ratio thresholds are relaxed.",
+    "domain_identifiers": true,
+    "passive_ratio_thresholds": [0.35, 0.50]
+  }
+}

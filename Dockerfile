@@ -20,9 +20,11 @@ RUN pip install --no-cache-dir --no-deps --no-build-isolation --target=/app/site
 # moving tag.
 FROM gcr.io/distroless/python3-debian13@sha256:ea9e345788506e3b546f48ac256f461ab4c98bd08360878ae27fb1ec500304f0
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONPATH=/app/site-packages
+  PYTHONDONTWRITEBYTECODE=1 \
+  PYTHONPATH=/app/site-packages \
+  PROFILES_DIR=/app/profiles
 WORKDIR /app
 COPY --from=builder /app/site-packages /app/site-packages
+COPY profiles /app/profiles
 EXPOSE 8080
 ENTRYPOINT ["/usr/bin/python3", "-m", "plain_language_desk"]

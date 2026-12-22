@@ -1,0 +1,116 @@
+{
+  "adjudication": {
+    "adjudicator": "agent-adjudicator-deterministic",
+    "method": "Deterministic agent-assisted double annotation with automated third-pass adjudication; not independent human annotation.",
+    "resolved_disagreements": [
+      {
+        "family": "clarity_ordinal",
+        "rater_a": 5,
+        "rater_b": 4,
+        "resolved_value": 4
+      }
+    ],
+    "rubric_author": false,
+    "status": "adjudicated",
+    "human_adjudicator": false
+  },
+  "content_sha256": "40c6975a5dc7185b16334be5b3c348daffe5cd0bc19f2575d7c3f4518b544117",
+  "expected_by_ruleset": {
+    "asd-ste100": [
+      "STE-01",
+      "STE-04"
+    ],
+    "din-8581": [
+      "DIN-R1"
+    ],
+    "faa-plain-language": [
+      "WS-01b"
+    ],
+    "iso-24495": []
+  },
+  "expected_criteria": {
+    "clean_positive": false,
+    "critical_false_pass": false,
+    "passes_bar": {
+      "asd-ste100": true,
+      "din-8581": true,
+      "faa-plain-language": true,
+      "iso-24495": true
+    },
+    "preservation_status": "not_applicable"
+  },
+  "expected_findings": [
+    "WS-01b"
+  ],
+  "item_content_sha256": "40c6975a5dc7185b16334be5b3c348daffe5cd0bc19f2575d7c3f4518b544117",
+  "item_id": "guide-msstyle-06",
+  "label_status": "adjudicated",
+  "material_claims": [
+    {
+      "claim": "For more quick techniques, check out the [Top 10 tips for Microsoft style and voice](~/top-10-tips-style-voice.md).",
+      "content_sha256": "40c6975a5dc7185b16334be5b3c348daffe5cd0bc19f2575d7c3f4518b544117",
+      "quote": "For more quick techniques, check out the [Top 10 tips for Microsoft style and voice](~/top-10-tips-style-voice.md).",
+      "source_version": "commit c6945c32294e845a84b192a094fb1b7c2c452a6a",
+      "verdict": "supported"
+    },
+    {
+      "claim": "title: Microsoft's brand voice &#58; above all, simple and human - Microsoft Style Guide",
+      "content_sha256": "40c6975a5dc7185b16334be5b3c348daffe5cd0bc19f2575d7c3f4518b544117",
+      "quote": "title: Microsoft's brand voice &#58; above all, simple and human - Microsoft Style Guide",
+      "source_version": "commit c6945c32294e845a84b192a094fb1b7c2c452a6a",
+      "verdict": "supported"
+    }
+  ],
+  "rater_count": 2,
+  "raters": [
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-a",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    },
+    {
+      "blind_to_candidate": true,
+      "id": "rater-blind-b",
+      "rubric_author": false,
+      "trained": false,
+      "origin": "agent_assisted_deterministic",
+      "human": false
+    }
+  ],
+  "ratings": {
+    "rater_a": {
+      "clarity_ordinal": 5,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "rater_b": {
+      "clarity_ordinal": 4,
+      "material_claim_holds": [
+        1,
+        1
+      ],
+      "passes_bar_faa": 1
+    },
+    "scale": {
+      "clarity_ordinal": "ordinal",
+      "defect_present": "binary",
+      "material_claim_holds": "binary",
+      "passes_bar_faa": "binary"
+    }
+  },
+  "rubric_path": "rubrics/plain-language-eval-v1.json",
+  "rubric_sha256": "fd2578adfa86100942b4c62e0cbcfc10bf415937c5386f573bc5a2c450c08f09",
+  "rubric_version": "plain-language-eval-v1",
+  "schema_version": "1.0",
+  "source_content_sha256": "40c6975a5dc7185b16334be5b3c348daffe5cd0bc19f2575d7c3f4518b544117",
+  "source_id": "guide-msstyle-06",
+  "source_version": "commit c6945c32294e845a84b192a094fb1b7c2c452a6a",
+  "annotation_origin": "agent_assisted_deterministic_v1",
+  "human_raters": false
+}

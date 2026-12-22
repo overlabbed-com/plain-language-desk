@@ -20,6 +20,10 @@ class ScoreInput(BaseModel):
     bar: int | None = Field(default=None, ge=1, le=100)
     language: str | None = Field(default=None, max_length=16)
     language_override: bool = False
+    profile: str | None = Field(default=None, max_length=100)
+    audience_preset: str | None = Field(default=None, max_length=100)
+    protected_terms: list[str] = Field(default_factory=list, max_length=200)
+    glossary: dict[str, str] = Field(default_factory=dict)
 
     @field_validator("text")
     @classmethod
@@ -27,17 +31,6 @@ class ScoreInput(BaseModel):
         if not value.strip():
             raise ValueError("text must not be blank")
         return value
-
-
-class ImproveInput(ScoreInput):
-    mode: Literal["minimal", "full"] = "full"
-    audience: str = Field(default="", max_length=MAX_AUDIENCE_CHARS)
-    max_rounds: int | None = Field(default=None, ge=1, le=5)
-    force: bool = False
-    protected_terms: list[str] = Field(default_factory=list, max_length=200)
-    glossary: dict[str, str] = Field(default_factory=dict)
-    document_type: Literal["general", "procedure", "policy", "ui_copy", "email"] = "general"
-    idempotency_key: str | None = Field(default=None, max_length=128)
 
     @field_validator("protected_terms")
     @classmethod
@@ -56,7 +49,7 @@ class ImproveInput(ScoreInput):
         return cleaned
 
     @model_validator(mode="after")
-    def glossary_valid(self) -> "ImproveInput":
+    def glossary_valid(self) -> "ScoreInput":
         if len(self.glossary) > 100:
             raise ValueError("glossary must contain at most 100 entries")
         for term, definition in self.glossary.items():
@@ -65,6 +58,18 @@ class ImproveInput(ScoreInput):
             if len(term) > 200 or len(definition) > 200:
                 raise ValueError("glossary term and definition must be at most 200 characters")
         return self
+
+
+class ImproveInput(ScoreInput):
+    mode: Literal["minimal", "full"] = "full"
+    audience: str = Field(default="", max_length=MAX_AUDIENCE_CHARS)
+    max_rounds: int | None = Field(default=None, ge=1, le=5)
+    force: bool = False
+    candidates: int = Field(default=1, ge=1, le=4)
+    ranking: bool = False
+    mechanics_policy: Literal["advisory", "mechanics_passed"] = "advisory"
+    document_type: Literal["general", "procedure", "policy", "ui_copy", "email"] = "general"
+    idempotency_key: str | None = Field(default=None, max_length=128)
 
 
 class BatchDocument(BaseModel):

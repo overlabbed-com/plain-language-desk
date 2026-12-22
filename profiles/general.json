@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "id": "general",
+  "version": "1.0.0",
+  "base_ruleset": "faa-plain-language",
+  "description": "Neutral baseline profile for general-audience prose. Keeps the base ruleset unchanged.",
+  "prompt_version": "1.0.0",
+  "audience_presets": {
+    "general": {
+      "version": "1.0.0",
+      "label": "General reader",
+      "text": "Write for an interested general reader with no specialized background. Define an acronym at first use and prefer everyday words."
+    },
+    "security_executive": {
+      "version": "1.0.0",
+      "label": "Security executive",
+      "text": "Write for a business executive who owns security risk. Lead with impact, exposure, and decisions. Keep technical detail brief and explain terms."
+    },
+    "incident_responder": {
+      "version": "1.0.0",
+      "label": "Incident responder",
+      "text": "Write for an incident responder who needs current status, evidence, and next actions. Keep identifiers exact and state facts plainly."
+    },
+    "technical_operator": {
+      "version": "1.0.0",
+      "label": "Technical operator",
+      "text": "Write for a technical operator who will act on the text. Use exact commands and values, and explain each step in order."
+    },
+    "policy_reader": {
+      "version": "1.0.0",
+      "label": "Policy reader",
+      "text": "Write for a reader who must follow or approve policy. State the requirement, who it applies to, and the reason in plain terms."
+    }
+  },
+  "approved_terms": [],
+  "acronym_allowlist": [],
+  "genre_checklist": [
+    "State the main point in the first paragraph.",
+    "Use short sentences and common words.",
+    "Spell out each acronym at first use."
+  ],
+  "prompt_guidance": "Write clear, direct prose for a general reader. Keep the original meaning and structure. Do not add jargon or unexplained acronyms.",
+  "scoring_overrides": {
+    "reason": "The general profile is the neutral baseline and keeps every base FAA rule, threshold, and tokenizer behavior unchanged.",
+    "domain_identifiers": false
+  }
+}

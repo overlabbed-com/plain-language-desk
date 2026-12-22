@@ -1,0 +1,25 @@
+{
+  "profiles": {
+    "general": {
+      "file": "general.json",
+      "sha256": "d01d157ee238f69064fab49527db7b914c007f37f827d3c04a468a7e44fb8775",
+      "version": "1.0.0"
+    },
+    "policy": {
+      "file": "policy.json",
+      "sha256": "564e698dbfcfb7a2c68f1fc49d8881d19dc30a188936690800a5b11a229ba774",
+      "version": "1.0.0"
+    },
+    "security-incident": {
+      "file": "security-incident.json",
+      "sha256": "7a7710e20e6526c08cf7ade8a032c29a639577b096c7f90698bc5bee0a121de7",
+      "version": "1.0.0"
+    },
+    "technical-runbook": {
+      "file": "technical-runbook.json",
+      "sha256": "b7ed4ea560fd7130dfb09ec288b69fb4e6d3dd0577e8b2529279741bbd617d00",
+      "version": "1.0.0"
+    }
+  },
+  "schema": 1
+}
