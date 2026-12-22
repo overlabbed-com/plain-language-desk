@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0",
+  "config_id": "plain-language-desk-eval-gate-v1",
+  "owner": "corpus_owner",
+  "owner_role": "corpus_owner",
+  "derivation_rationale": "Initial pre-registered replay gates for the seed corpus. Floors require clean authoritative documents to pass at the shipped FAA bar and planted defects to be detected; the critical false-pass ceiling is zero because a form-verified meaning change is a hard safety failure. Clean-positive false-positive ceiling allows the mechanical heuristics to surface legitimate style observations on clear documents while keeping noise bounded. Per-genre slices remain diagnostic until each reaches 20 assessed test items. Thresholds are versioned separately from scorer code and are never tuned on test results.",
+  "reference_commit": "fe25b7505afc759d46789ba0c22360f6a47d891a",
+  "gated_rulesets": [
+    "faa-plain-language"
+  ],
+  "gated_label_families": [
+    "material_claim_holds",
+    "passes_bar_faa",
+    "defect_present"
+  ],
+  "diagnostic_label_families": [
+    "clarity_ordinal"
+  ],
+  "floors": {
+    "clean_positive_pass_rate": {
+      "metric": "clean_positive.pass_rate",
+      "ruleset": "faa-plain-language",
+      "min": 0.8
+    },
+    "defect_detection_recall": {
+      "metric": "defect_detection.recall",
+      "ruleset": "faa-plain-language",
+      "min": 0.85
+    },
+    "defect_detection_precision": {
+      "metric": "defect_detection.precision",
+      "ruleset": "faa-plain-language",
+      "min": 0.75
+    },
+    "defect_detection_f1": {
+      "metric": "defect_detection.f1",
+      "ruleset": "faa-plain-language",
+      "min": 0.85
+    },
+    "krippendorff_alpha_gated": {
+      "min": 0.8
+    },
+    "krippendorff_alpha_diagnostic": {
+      "min": 0.67
+    }
+  },
+  "ceilings": {
+    "critical_false_pass_rate": {
+      "metric": "critical_false_pass.rate",
+      "ruleset": "faa-plain-language",
+      "max": 0.0,
+      "critical": true
+    },
+    "clean_positive_false_positives_per_1000_words": {
+      "metric": "clean_positive.false_positives_per_1000_words",
+      "ruleset": "faa-plain-language",
+      "max": 30.0
+    }
+  },
+  "slices": {
+    "overall": {
+      "min_assessed_test_items": 20,
+      "gated": true
+    },
+    "genre": {
+      "min_assessed_test_items": 20,
+      "gated": false,
+      "decision_under_min": "inconclusive: no promotion"
+    },
+    "ruleset": {
+      "min_assessed_test_items": 20,
+      "gated_rulesets": [
+        "faa-plain-language"
+      ],
+      "decision_under_min": "inconclusive: no promotion"
+    },
+    "language": {
+      "min_assessed_test_items": 20,
+      "gated": false,
+      "decision_under_min": "inconclusive: no promotion"
+    },
+    "profile": {
+      "min_assessed_test_items": 20,
+      "gated": false,
+      "decision_under_min": "inconclusive: no promotion"
+    }
+  },
+  "stopping_rules": {
+    "max_items": 1000,
+    "max_consecutive_failures": 1,
+    "stop_on_integrity_failure": true,
+    "stop_on_canary_failure": true,
+    "stop_on_freeze_mismatch": true,
+    "stop_on_reference_regression": true,
+    "inconclusive_under_min_items": "inconclusive: no promotion",
+    "never_tune_on_test": true,
+    "max_retries_replay": 0
+  },
+  "runtime": {
+    "default_mode": "replay",
+    "replay_timeout_seconds": 120,
+    "per_item_timeout_seconds": 5,
+    "bounded_concurrency": 4,
+    "retry_cap": 0,
+    "ci_resources": {
+      "cpu_request": "1",
+      "cpu_limit": "2",
+      "memory_request": "512Mi",
+      "memory_limit": "1Gi"
+    },
+    "live_cost_cap_usd": 25.0,
+    "live_timeout_seconds": 600
+  },
+  "live": {
+    "protocol": "blinded-paired-v1",
+    "min_assessed_pairs_per_gated_slice": 20,
+    "min_pairs_total": 20,
+    "inconclusive_text": "inconclusive: no promotion",
+    "ranker_human_agreement_floor": 0.7,
+    "cost_cap_usd": 25.0,
+    "max_retries": 1,
+    "raw_outputs_dir": "evals/runs/<run_id>/",
+    "raw_outputs_access_scope": "Repository maintainers and named evaluation reviewers only; raw outputs may contain unpublished drafts and are not public artifacts.",
+    "raw_outputs_retention": "Delete raw live outputs 90 days after the promotion decision unless a reviewed report cites them."
+  },
+  "reference": {
+    "commit": "fe25b7505afc759d46789ba0c22360f6a47d891a",
+    "path": "evals/reference/baseline",
+    "compare_on": "identical fixtures",
+    "weakening": "fail"
+  }
+}
