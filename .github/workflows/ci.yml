@@ -29,7 +29,7 @@ jobs:
         run: python -m pytest tests -q --cov=plain_language_desk --cov-report=term --cov-fail-under=75
       - name: Verify spec coverage and writing score
         run: |
-          python scripts/check_spec_coverage.py --log /tmp/spec-coverage.log
+          python scripts/check_spec_coverage.py --require-paths --log /tmp/spec-coverage.log
           python src/plain_language_desk/vendor/writing-score.py --file docs/plain-language-desk-gap-analysis-and-spec.md --json > /tmp/writing.json
           python - <<'PY'
           import json
