@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+### Editorial-register advisory
+
+- Added an opt-in `editorial_advisory` request flag for `/v1/score`,
+  `/v1/improve`, and the `score_prose` and `improve_prose` MCP tools. It
+  returns a separate top-level block with span-level findings from the
+  frozen 16-rule `editorial-register` pack, version `1.0.0`.
+- The block is deterministic and English-only. It never contributes to the
+  score, findings, verification, preservation, `mechanics_passed`,
+  `result_hash`, or any pass/fail decision. It is absent unless requested.
+- Added the advisory guide, MIT attribution, rule tests, negative-control
+  checks, HTTP/MCP parity tests and improve cache-identity coverage.
+
+### Quotation identity and rule examples
+
+- Preservation now checks quotation identity. A candidate that changes the
+  words of a clearly matched direct quotation is rejected and records a
+  `quotations` drop; a removed quotation or a delimiter-only change marks
+  the draft `needs_review`. The check uses the same quote spans as the
+  scoring mask and ignores apostrophes, unmatched marks, inline code and
+  fenced code.
+- Rule catalog entries now carry violation and fix examples, with an
+  optional `keep` example for a common legitimate use.
+- `provenance.prompt_hash` now hashes the complete instruction actually sent,
+  including the shared data-boundary guard. The field name and 16-character
+  format are unchanged. No quotation instruction was added to the prompt:
+  the recorded R-35 live evaluation it would require is not available here.
+
 ### Verification contract (R-29)
 
 - `POST /v1/improve` now returns `verification` with `contract_version: "1.0"`,

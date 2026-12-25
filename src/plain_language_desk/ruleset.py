@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from .scoring_engine import is_supported_language, rule_catalog
+from .scoring_engine import is_supported_language, rule_catalog, validate_rule_catalog_examples
 
 _BUNDLES_DIR = Path(__file__).resolve().parent / "rulesets"
 DEFAULT_BUNDLE = "faa-plain-language"
@@ -133,6 +133,12 @@ class Ruleset:
             self.catalog = all_catalogs.get(DEFAULT_BUNDLE, {})
         if not self.catalog and shipped:
             raise RulesetError(f"ruleset has no rule catalog: {self.id}")
+        invalid_examples = validate_rule_catalog_examples(self.catalog)
+        if invalid_examples:
+            raise RulesetError(
+                "rule catalog examples missing or invalid: "
+                + ", ".join(sorted(invalid_examples))
+            )
 
     def _is_shipped(self) -> bool:
         try:

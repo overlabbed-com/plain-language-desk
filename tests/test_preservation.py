@@ -88,3 +88,73 @@ def test_unverified_status_never_claims_verified(monkeypatch):
                         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
     result = improve_module._preservation_safe("a " * 60, "a " * 60, mode="full")
     assert result["status"] == "unverified"
+
+
+def test_changed_quotation_is_rejected_and_counted():
+    original = 'The officer said, "The fire started in the kitchen."'
+    candidate = 'The officer said, "The blaze began in the kitchen."'
+    result = check_preservation(original, candidate, mode="full")
+    assert result["status"] == "rejected"
+    assert "quotations" in result["checks"]
+    assert result["found"]["quotations"] == 1
+    assert result["retained"]["quotations"] == 0
+    assert any(item["category"] == "quotations" for item in result["dropped"])
+
+
+def test_quotation_whitespace_change_is_not_a_change():
+    original = 'The officer said, "The fire started in the kitchen."'
+    candidate = 'The officer said, "The  fire started\nin the kitchen."'
+    result = check_preservation(original, candidate, mode="full")
+    assert result["status"] == "verified"
+    assert result["found"]["quotations"] == result["retained"]["quotations"] == 1
+    assert not any(item["category"] == "quotations" for item in result["changed"])
+
+
+def test_quoted_number_keeps_its_own_hard_check():
+    original = 'The officer said, "The fire started at 3 pm."'
+    candidate = 'The officer said, "The fire started at 4 pm."'
+    result = check_preservation(original, candidate, mode="full")
+    assert result["status"] == "rejected"
+    assert any(item["category"] == "numbers_units" for item in result["dropped"])
+    assert any(item["category"] == "quotations" for item in result["dropped"])
+
+
+def test_quoted_modal_strength_keeps_its_own_hard_check():
+    original = 'The officer said, "You must leave now."'
+    candidate = 'The officer said, "You may leave now."'
+    result = check_preservation(original, candidate, mode="full")
+    assert result["status"] == "rejected"
+    assert any(item["category"] == "modality_negation" for item in result["dropped"])
+    assert any(item["category"] == "quotations" for item in result["dropped"])
+
+
+def test_removed_quotation_needs_review():
+    original = 'The officer said, "The fire began in the kitchen."'
+    candidate = "The officer said the fire began in the kitchen."
+    result = check_preservation(original, candidate, mode="full")
+    assert result["status"] == "needs_review"
+    assert result["dropped"] == []
+    assert any(item["category"] == "quotations" for item in result["changed"])
+
+
+def test_delimiter_only_change_needs_review():
+    original = 'The officer said, "The valve is closed."'
+    candidate = "The officer said, “The valve is closed.”"
+    result = check_preservation(original, candidate, mode="full")
+    assert result["status"] == "needs_review"
+    assert result["dropped"] == []
+    assert any(item["category"] == "quotations" for item in result["changed"])
+    assert result["found"]["quotations"] == result["retained"]["quotations"] == 1
+
+
+def test_apostrophe_unmatched_quote_and_code_quote_are_not_findings():
+    cases = [
+        "The operator doesn't touch the valve.",
+        'The label says "open.',
+        'Inline `"not this"` stays code.\n\n```text\n"nor this"\n```',
+    ]
+    for text in cases:
+        result = check_preservation(text, text, mode="full")
+        assert result["status"] == "verified"
+        assert result["found"]["quotations"] == 0
+        assert not any(item["category"] == "quotations" for item in result["changed"])

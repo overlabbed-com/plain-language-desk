@@ -128,6 +128,9 @@ def test_ruleset_discovery_and_rule_catalog():
     detail = client.get("/v1/rulesets/faa-plain-language").json()
     assert detail["conformance_scope"]["standard"]
     assert "WS-04" in detail["rules"]
+    assert detail["rules"]["WS-04"]["examples"]["violation"]
+    assert detail["rules"]["WS-04"]["examples"]["fix"]
+    assert detail["rules"]["WS-03"]["examples"]["keep"]
     assert client.get("/v1/rulesets/nope").status_code == 404
 
 
