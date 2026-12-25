@@ -17,7 +17,13 @@ from typing import Any
 
 from . import __version__
 from .errors import ConfigError, DeadlineError, DeskError, UpstreamError
-from .improve import OpenAICompatClient, build_rewrite_user_prompt, improve_text
+from .editorial_advisory import build_block as build_editorial_advisory_block
+from .improve import (
+    OpenAICompatClient,
+    build_rewrite_user_prompt,
+    build_system_instruction,
+    improve_text,
+)
 from .models import BatchScoreInput, ImproveInput, ScoreInput
 from .ruleset import Ruleset, RulesetError, current, get_ruleset, list_bundles
 from .scoring_engine import EngineConfig, band_for, detect_language, score_text_engine
@@ -326,6 +332,8 @@ async def score_request(data: ScoreInput, request_id: str) -> dict[str, Any]:
         sort_keys=True, separators=(",", ":"),
     ).encode("utf-8")
     body["result_hash"] = hashlib.sha256(canonical).hexdigest()[:24]
+    if data.editorial_advisory:
+        body["editorial_advisory"] = build_editorial_advisory_block(data.text, language)
     return body
 
 
@@ -413,13 +421,16 @@ async def improve_request(data: ImproveInput, request_id: str) -> dict[str, Any]
     max_rounds = _effective_rounds(data.max_rounds)
     deadline = _effective_deadline()
     system_prompt = rs.prompt(data.mode)
-    prompt_hash = hashlib.sha256(system_prompt.encode("utf-8")).hexdigest()[:16]
+    prompt_hash = hashlib.sha256(
+        build_system_instruction(system_prompt).encode("utf-8")
+    ).hexdigest()[:16]
     fingerprint = hashlib.sha256(json.dumps({
         "text": data.text, "ruleset": rs.ref, "bar": bar, "mode": data.mode,
         "audience": data.audience, "max_rounds": max_rounds,
         "audience_preset": data.audience_preset, "profile": (profile or {}).get("ref"),
         "candidates": data.candidates, "ranking": data.ranking,
         "mechanics_policy": data.mechanics_policy,
+        "editorial_advisory": data.editorial_advisory,
         "semantic_enabled": os.environ.get("SEMANTIC_CHECK_ENABLED", "") + os.environ.get("SEMANTIC_ENDPOINT", "") + os.environ.get("SEMANTIC_MODEL", ""),
         "semantic_config": [
             os.environ.get("SEMANTIC_ENDPOINT", ""), os.environ.get("SEMANTIC_MODEL", ""),
@@ -640,6 +651,10 @@ async def improve_request(data: ImproveInput, request_id: str) -> dict[str, Any]
         "semantic_guard_status": semantic_block.get("status"),
     })
     result["provenance"] = provenance
+    if data.editorial_advisory:
+        result["editorial_advisory"] = build_editorial_advisory_block(
+            result.get("text") or data.text, language
+        )
     if cache_key:
         _cache_put(cache_key, result)
         try:

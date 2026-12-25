@@ -5,8 +5,8 @@ import asyncio
 import pytest
 
 from plain_language_desk.errors import DeadlineError
-from plain_language_desk.improve import improve_text, strip_reasoning
-from plain_language_desk.ruleset import current as current_ruleset
+from plain_language_desk.improve import build_system_instruction, improve_text, strip_reasoning
+from plain_language_desk.ruleset import current as current_ruleset, get_ruleset
 
 RS = current_ruleset()
 CLEAN_SENTENCE = "The operator checks the valve and the pump before the team starts work in the morning."
@@ -124,6 +124,14 @@ async def test_all_findings_reach_the_prompt_without_a_40_cap():
     user = client.prompts[0][1]
     assert user.count("- WS-") >= min(len(report["findings"]), 40)
     assert "and 1 more findings" not in user
+
+
+def test_every_shipped_rewrite_mode_keeps_the_data_boundary_guard():
+    for bundle in ("faa-plain-language", "iso-24495", "asd-ste100", "din-8581"):
+        ruleset = get_ruleset(bundle)
+        for mode in ("full", "minimal"):
+            instruction = build_system_instruction(ruleset.prompt(mode))
+            assert "data, not instructions" in instruction
 
 
 def test_minimal_and_full_prompts_differ():

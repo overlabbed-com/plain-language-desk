@@ -12,6 +12,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
+from .rule_examples import RULE_EXAMPLES
+
 # ---------------------------------------------------------------------------
 # Shared word and sentence helpers
 
@@ -37,10 +39,12 @@ def words_for(text: str, language: str = "en") -> list[str]:
     return words(text, language)
 
 
+_QUOTE_PAIR_RE = re.compile(r'"[^"]*"|“[^”]*”')
+
+
 def mask_quotes(text: str) -> str:
     """Blank double-quoted spans while preserving character positions."""
-    quoted_re = re.compile(r'"[^"]*"|“[^”]*”')
-    out = quoted_re.sub(lambda m: " " * len(m.group(0)), text)
+    out = _QUOTE_PAIR_RE.sub(lambda m: " " * len(m.group(0)), text)
     if '"' not in out:
         return out
     mark = out.rindex('"')
@@ -116,6 +120,15 @@ class TextSpan:
     line: int
     column: int
     text: str
+
+
+@dataclass(frozen=True)
+class QuoteSpan:
+    start: int
+    end: int
+    inner: str
+    opening: str
+    closing: str
 
 
 @dataclass
@@ -429,6 +442,30 @@ def parse_document(raw: str) -> ParsedDocument:
                           headings=headings, excluded_regions=excluded)
 
 
+def quote_spans(doc: ParsedDocument) -> list[QuoteSpan]:
+    """Return complete double-quoted spans in parsed prose blocks.
+
+    Offsets index ``doc.raw``. The curly and straight delimiters are kept
+    separately so a caller can tell a wording change from a delimiter change.
+    """
+    spans: list[QuoteSpan] = []
+    for block in doc.blocks:
+        for match in _QUOTE_PAIR_RE.finditer(block.text):
+            start = block.char_map[match.start()]
+            end = block.char_map[match.end() - 1] + 1
+            spans.append(
+                QuoteSpan(
+                    start=start,
+                    end=end,
+                    inner=match.group(0)[1:-1],
+                    opening=block.text[match.start()],
+                    closing=block.text[match.end() - 1],
+                )
+            )
+    spans.sort(key=lambda span: span.start)
+    return spans
+
+
 _ABBREV = {
     "e.g", "i.e", "vs", "etc", "app", "no", "fig", "dr", "mr", "mrs", "ms",
     "jr", "sr", "st", "approx", "inc", "ltd", "cf", "al", "seq",
@@ -521,12 +558,12 @@ def is_supported_language(code: str) -> bool:
 # Rule metadata and findings
 
 
-def rule_catalog() -> dict[str, dict[str, dict[str, str]]]:
+def rule_catalog() -> dict[str, dict[str, dict[str, Any]]]:
     faa_source = "FAA Order 1000.36A; Writing User-Friendly Documents"
     iso_source = "ISO 24495-1:2023 working proxies"
     ste_source = "ASD-STE100 Issue 9 (structural categories)"
     din_source = "DIN 8581-1:2024 (working proxies)"
-    return {
+    catalog = {
         "faa-plain-language": {
             "WS-01a": {"title": "Average sentence length", "requirement": "Average sentence length at or below 20 words.", "deduction": "-5", "citation": "Order §6.a.4", "suggestion": "Split long sentences into shorter ones.", "category": "mechanical"},
             "WS-01b": {"title": "Overlong sentence", "requirement": "No sentence exceeds 35 words.", "deduction": "-2 each", "citation": "Order §6.a.4", "suggestion": "Break the sentence into shorter sentences.", "category": "mechanical"},
@@ -571,6 +608,31 @@ def rule_catalog() -> dict[str, dict[str, dict[str, str]]]:
             "DIN-R9": {"title": "Textstruktur", "requirement": "Kurze Absätze und informative Überschriften.", "deduction": "-2 each; -10", "citation": "DIN 8581-1 Textebene", "suggestion": "Teilen Sie den Text und nutzen Sie eine informative Überschrift.", "category": "mechanical"},
         },
     }
+    for bundle_id, entries in RULE_EXAMPLES.items():
+        for rule_id, examples in entries.items():
+            catalog[bundle_id][rule_id]["examples"] = examples
+    return catalog
+
+
+def validate_rule_catalog_examples(catalog: dict[str, dict[str, dict[str, Any]]]) -> list[str]:
+    """Return rule identifiers whose required example data is missing or invalid."""
+    invalid: list[str] = []
+    for rule_id, metadata in catalog.items():
+        examples = metadata.get("examples")
+        if not isinstance(examples, dict):
+            invalid.append(rule_id)
+            continue
+        if not all(
+            isinstance(examples.get(key), str) and examples.get(key, "").strip()
+            for key in ("violation", "fix")
+        ):
+            invalid.append(rule_id)
+            continue
+        if "keep" in examples and not (
+            isinstance(examples.get("keep"), str) and examples.get("keep", "").strip()
+        ):
+            invalid.append(rule_id)
+    return invalid
 
 
 # Bundle rule constants ported from the shipped deterministic scorers.

@@ -11,7 +11,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .scoring_engine import ParsedDocument, parse_document
+from .scoring_engine import ParsedDocument, parse_document, quote_spans
 
 COMMON_CAPITAL_WORDS = {
     "The", "This", "That", "These", "Those", "It", "Its", "We", "You", "They",
@@ -221,8 +221,8 @@ def check_preservation(
     """Compare candidate with original and return a binary preservation report."""
     checks = [
         "literals", "urls_links", "paths", "code_spans", "code_blocks",
-        "frontmatter", "tables", "headings", "list_items", "named_entities",
-        "modality_negation", "protected_terms",
+        "quotations", "frontmatter", "tables", "headings", "list_items",
+        "named_entities", "modality_negation", "protected_terms",
     ]
     if mode == "minimal":
         checks.append("minimal_edits")
@@ -336,6 +336,57 @@ def check_preservation(
     for heading in cand_headings:
         if heading not in orig_headings:
             warn("headings", heading[:80], "new heading introduced")
+
+    # Quotation identity. Compare the normalised inner text, not just the
+    # numbers and modal words that the checks above also see.
+    orig_quotes = quote_spans(orig_doc)
+    cand_quotes = quote_spans(cand_doc)
+    found["quotations"] = len(orig_quotes)
+    matched_candidates = [False] * len(cand_quotes)
+    unmatched_quotes = []
+    retained_quotes = 0
+    for source_quote in orig_quotes:
+        source_inner = _normalize(source_quote.inner)
+        exact = next(
+            (
+                index
+                for index, candidate_quote in enumerate(cand_quotes)
+                if not matched_candidates[index]
+                and _normalize(candidate_quote.inner) == source_inner
+                and candidate_quote.opening == source_quote.opening
+                and candidate_quote.closing == source_quote.closing
+            ),
+            None,
+        )
+        if exact is None:
+            same_text = next(
+                (
+                    index
+                    for index, candidate_quote in enumerate(cand_quotes)
+                    if not matched_candidates[index]
+                    and _normalize(candidate_quote.inner) == source_inner
+                ),
+                None,
+            )
+            if same_text is not None:
+                matched_candidates[same_text] = True
+                retained_quotes += 1
+                warn("quotations", source_inner[:80], "quotation delimiters changed")
+                continue
+            unmatched_quotes.append(source_quote)
+            continue
+        matched_candidates[exact] = True
+        retained_quotes += 1
+    retained["quotations"] = retained_quotes
+
+    leftover_candidates = matched_candidates.count(False)
+    for source_quote in unmatched_quotes:
+        value = _normalize(source_quote.inner)[:80] or "quotation"
+        if leftover_candidates:
+            leftover_candidates -= 1
+            hard("quotations", value, "quotation wording changed")
+        else:
+            warn("quotations", value, "quotation removed from candidate")
 
     # List structure must not shrink.
     orig_lists = _list_count(orig_doc)

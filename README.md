@@ -21,15 +21,17 @@ licensed dictionary. The German DIN bundle checks mechanical proxies only.
 
 The rewrite loop is monotonic. It never returns a lower score than the best
 draft it has seen. It also gates the draft on facts, numbers, link targets,
-paths, code blocks, tables, front matter, headings, list items, named
-entities, modality, negation, and protected terms. A candidate that fails a
-hard check is rejected. Soft differences such as a renamed heading mark the
-draft as needing review. A draft with `needs_review` or `unverified`
-preservation never reports `passed: true`.
+paths, code blocks, tables, direct quotations, front matter, headings, list
+items, named entities, modality, negation, and protected terms. A candidate
+that fails a hard check is rejected. Soft differences such as a renamed
+heading or changed quotation delimiters mark the draft as needing review. A
+draft with `needs_review` or `unverified` preservation never reports
+`passed: true`.
 
 The preservation check is deterministic and heuristic. It catches dropped
-literals, changed modality, and lost structure. It does not prove semantic
-equivalence. A person should review the draft diff before publishing it.
+literals, changed modality, changed quotation wording, and lost structure.
+It does not prove semantic equivalence. A person should review the draft diff
+before publishing it.
 
 ## Quick start with Docker
 
@@ -98,6 +100,9 @@ meaning checks. Every rewrite response includes:
   `unavailable`), advisory flag, counts, and model details when an advisory
   check ran. `not_checked` and `unavailable` carry zero counts and a reason.
 - `meaning_verified: false` and `preservation.meaning_checked: false`.
+- `provenance.prompt_hash`: the first 16 hex characters of SHA-256 over the
+  complete system instruction sent to the model. It includes the shared
+  data-boundary guard as well as the selected ruleset and mode prompt.
 
 `preservation.status="verified"` now means only "form checks passed". Before
 this change it could read as "meaning is safe". Both old and new fields stay
@@ -119,6 +124,25 @@ Errors use one shape for HTTP and MCP:
 Status codes distinguish invalid input, auth failure, missing ruleset, rate
 limits, upstream failure, unconfigured model, and the overall deadline.
 Unexpected errors return `internal_error` with no internal details.
+
+### Editorial advisory
+
+Set `editorial_advisory: true` on `/v1/score` or `/v1/improve`, or on the
+`score_prose` and `improve_prose` MCP tools, to add a top-level
+`editorial_advisory` block. It is absent by default. On `/v1/score` it
+describes the submitted text; on `/v1/improve` it describes the returned
+`text`. The block has `status`, `advisory: true`, `rule_pack`,
+`rule_pack_version`, a plain notice, and sorted `findings`. Each finding has
+`rule`, `title`, `message`, `start`, `end`, `line`, `column`, and `evidence`;
+`text[start:end]` is the evidence. It is English-only: other supported
+languages return `not_applicable`.
+
+The advisory is deterministic and non-gating. A finding is a possible
+formulaic wording hint, not proof of authorship; it does not change `score`,
+`passed`, `band`, `findings`, `mechanics_passed`, `result_hash`,
+`preservation`, or `verification`. See
+[Editorial advisory](docs/EDITORIAL-ADVISORY.md) for its 16-rule pack,
+evidence, limits, and excluded text.
 
 ## Configuration
 
@@ -179,6 +203,12 @@ Four bundles ship in the package: `faa-plain-language` (default),
 bundle with `ruleset`. Language detection rejects unsupported text and
 reports a mismatch between the document and the selected bundle unless the
 caller sets `language_override`.
+
+The ruleset detail response's `rules` catalog gives every rule an `examples`
+object. `violation` shows a fault and `fix` shows the corrected version;
+`keep`, when present, shows a legitimate use that must not be flagged.
+Examples are metadata: they do not change the score or findings. A shipped
+bundle fails to load when any rule is missing a non-empty violation or fix.
 
 A bundle with fewer prose words than its `exempt_below_words` value returns
 `exempt`. It does not receive a numeric score. Exempt input makes zero model

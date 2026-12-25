@@ -22,6 +22,7 @@ class ScoreInput(BaseModel):
     language_override: bool = False
     profile: str | None = Field(default=None, max_length=100)
     audience_preset: str | None = Field(default=None, max_length=100)
+    editorial_advisory: bool = False
     protected_terms: list[str] = Field(default_factory=list, max_length=200)
     glossary: dict[str, str] = Field(default_factory=dict)
 

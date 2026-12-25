@@ -76,12 +76,14 @@ async def score_prose(
     language_override: bool = False,
     profile: str | None = None,
     audience_preset: str | None = None,
+    editorial_advisory: bool = False,
 ) -> dict[str, Any]:
     """Grade one document against a ruleset. Deterministic and stateless."""
     try:
         model = ScoreInput(text=text, ruleset=ruleset, bar=bar, language=language,
                            document_id=document_id, language_override=language_override,
-                           profile=profile, audience_preset=audience_preset)
+                           profile=profile, audience_preset=audience_preset,
+                           editorial_advisory=editorial_advisory)
     except ValidationError as exc:
         raise ValueError(f"{_clean_validation(exc).code}: {_clean_validation(exc).message}") from None
     request_id = "mcp-" + __import__("uuid").uuid4().hex[:16]
@@ -109,6 +111,7 @@ async def improve_prose(
     candidates: int = 1,
     ranking: bool = False,
     mechanics_policy: str = "advisory",
+    editorial_advisory: bool = False,
 ) -> dict[str, Any]:
     """Rewrite prose with deterministic scoring and a meaning-preservation gate."""
     try:
@@ -119,6 +122,7 @@ async def improve_prose(
             glossary=glossary or {}, document_type=document_type, force=force,
             idempotency_key=idempotency_key, profile=profile, audience_preset=audience_preset,
             candidates=candidates, ranking=ranking, mechanics_policy=mechanics_policy,
+            editorial_advisory=editorial_advisory,
         )
     except ValidationError as exc:
         clean = _clean_validation(exc)
